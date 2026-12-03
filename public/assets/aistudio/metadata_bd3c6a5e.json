@@ -1,0 +1,6 @@
+{
+  "name": "茶韻計時 · 泡茶倒數器",
+  "description": "五泡功夫茶倒數計時器，支援0至150秒各泡自訂、茶壺蒸氣與發光光暈動畫、國樂提示音，並附完整 Python 程式碼。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

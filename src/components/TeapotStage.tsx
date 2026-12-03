@@ -1,0 +1,379 @@
+import { Play, Pause, RotateCcw, SkipForward, RefreshCw } from 'lucide-react';
+import { formatSeconds, STEEP_LABELS, STEEP_SUBTITLES } from '../lib/teaPresets';
+
+interface TeapotStageProps {
+  currentSteepIndex: number;
+  totalSeconds: number;
+  remainingSeconds: number;
+  isRunning: boolean;
+  isFinished: boolean;
+  completedSteeps: boolean[];
+  onToggleRun: () => void;
+  onResetCurrent: () => void;
+  onResetAll: () => void;
+  onSelectSteep: (index: number) => void;
+}
+
+const RING_RADIUS = 122;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+export function TeapotStage({
+  currentSteepIndex,
+  totalSeconds,
+  remainingSeconds,
+  isRunning,
+  isFinished,
+  completedSteeps,
+  onToggleRun,
+  onResetCurrent,
+  onResetAll,
+  onSelectSteep,
+}: TeapotStageProps) {
+  const progressRatio =
+    totalSeconds === 0
+      ? isFinished
+        ? 1
+        : 0
+      : Math.min(1, Math.max(0, (totalSeconds - remainingSeconds) / totalSeconds));
+
+  const dashOffset = RING_CIRCUMFERENCE * (1 - progressRatio);
+  const isPausedMidway = !isRunning && !isFinished && remainingSeconds < totalSeconds && remainingSeconds > 0;
+
+  let statusText = '準備就緒 · 注水後開始倒數';
+  let primaryLabel = '開始計時';
+  if (isFinished) {
+    statusText = '茶湯已成 · 請立即出湯';
+    primaryLabel = currentSteepIndex < 4 ? '前往下一泡' : '重回第一泡';
+  } else if (isRunning) {
+    statusText = '熱水浸潤 · 茶葉舒展沖泡中';
+    primaryLabel = '暫停計時';
+  } else if (isPausedMidway) {
+    statusText = '已暫停沖泡';
+    primaryLabel = '繼續計時';
+  } else if (totalSeconds === 0) {
+    statusText = '本泡設定為 0 秒（略過）';
+    primaryLabel = '完成本泡';
+  }
+
+  return (
+    <section
+      aria-label="茶壺倒數主舞台"
+      className="flex flex-col justify-between rounded-2xl bg-[#171D1A] border border-white/[0.08] p-6 sm:p-8"
+    >
+      {/* Top unboxed steep progress indicator */}
+      <div className="flex items-center justify-between gap-4 text-xs text-[#97A89E]">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-[#F2F5F3] text-sm">
+            {STEEP_LABELS[currentSteepIndex]}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{STEEP_SUBTITLES[currentSteepIndex]}</span>
+        </div>
+        <span className="tabular-nums shrink-0">
+          {completedSteeps.filter(Boolean).length} / 5 泡已完成
+        </span>
+      </div>
+
+      {/* Teapot + Glow Aura + Steam + Progress Ring */}
+      <div className="my-6 flex flex-col items-center justify-center">
+        <div className="relative flex h-[276px] w-[276px] sm:h-[300px] sm:w-[300px] items-center justify-center">
+          {/* Luminous radial glow aura */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-4 rounded-full transition-opacity duration-500 ${
+              isFinished
+                ? 'aura-finished opacity-95'
+                : isRunning
+                  ? 'aura-brewing opacity-85'
+                  : 'opacity-35'
+            }`}
+            style={{
+              background: isFinished
+                ? 'radial-gradient(circle, rgba(212, 155, 84, 0.38) 0%, rgba(212, 155, 84, 0.1) 52%, transparent 72%)'
+                : 'radial-gradient(circle, rgba(77, 154, 114, 0.32) 0%, rgba(77, 154, 114, 0.08) 54%, transparent 74%)',
+            }}
+          />
+
+          <svg
+            viewBox="0 0 280 280"
+            className="relative z-10 h-full w-full"
+            role="img"
+            aria-label={`${STEEP_LABELS[currentSteepIndex]}倒數進度 ${Math.round(progressRatio * 100)}%`}
+          >
+            <defs>
+              <linearGradient id="teapotBodyGrad" x1="88" y1="112" x2="188" y2="196" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor={isFinished ? '#8A693C' : '#3E7E5D'} />
+                <stop offset="55%" stopColor={isFinished ? '#5D4425' : '#26533C'} />
+                <stop offset="100%" stopColor={isFinished ? '#3B2B17' : '#193828'} />
+              </linearGradient>
+              <linearGradient id="teapotLidGrad" x1="112" y1="98" x2="168" y2="118" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor={isFinished ? '#C89858' : '#5AA980'} />
+                <stop offset="100%" stopColor={isFinished ? '#7D5C31' : '#2E664A'} />
+              </linearGradient>
+              <linearGradient id="steamGrad" x1="140" y1="44" x2="140" y2="104" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#F2F5F3" stopOpacity="0" />
+                <stop offset="45%" stopColor={isFinished ? '#F3D2A2' : '#C6E7D5'} stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#94C9AD" stopOpacity="0.1" />
+              </linearGradient>
+            </defs>
+
+            {/* Track circle */}
+            <circle
+              cx="140"
+              cy="140"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="rgba(242, 245, 243, 0.08)"
+              strokeWidth="4.5"
+            />
+
+            {/* Subtle tick marks at 12 positions */}
+            {Array.from({ length: 12 }).map((_, i) => {
+              const angle = (i * 30 * Math.PI) / 180;
+              const x1 = 140 + Math.cos(angle) * 111;
+              const y1 = 140 + Math.sin(angle) * 111;
+              const x2 = 140 + Math.cos(angle) * 115;
+              const y2 = 140 + Math.sin(angle) * 115;
+              return (
+                <line
+                  key={i}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke="rgba(242, 245, 243, 0.14)"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              );
+            })}
+
+            {/* Active countdown progress arc */}
+            <circle
+              cx="140"
+              cy="140"
+              r={RING_RADIUS}
+              fill="none"
+              stroke={isFinished ? '#D49B54' : '#4D9A72'}
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 140 140)"
+              style={{
+                transition: 'stroke-dashoffset 280ms linear, stroke 300ms ease',
+              }}
+            />
+
+            {/* Rising tea steam wisps (visible while running or just finished) */}
+            <g
+              className="transition-opacity duration-500"
+              style={{ opacity: isRunning ? 1 : isFinished ? 0.5 : 0 }}
+            >
+              <path
+                className="steam-wisp-1"
+                d="M122 98 C116 84, 130 74, 122 58 C117 48, 124 41, 127 36"
+                fill="none"
+                stroke="url(#steamGrad)"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <path
+                className="steam-wisp-2"
+                d="M140 94 C148 79, 132 67, 142 50 C147 41, 140 34, 138 30"
+                fill="none"
+                stroke="url(#steamGrad)"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+              <path
+                className="steam-wisp-3"
+                d="M158 98 C152 86, 164 76, 156 60 C152 52, 157 44, 160 39"
+                fill="none"
+                stroke="url(#steamGrad)"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              {/* Spout steam puff */}
+              <path
+                className="steam-wisp-2"
+                d="M68 120 C62 108, 70 98, 64 86"
+                fill="none"
+                stroke="url(#steamGrad)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Teapot base shadow */}
+            <ellipse cx="140" cy="196" rx="50" ry="7.5" fill="rgba(0, 0, 0, 0.42)" />
+
+            {/* Handle (right) */}
+            <path
+              d="M180 132 C204 130, 215 144, 212 162 C210 176, 196 184, 176 182"
+              fill="none"
+              stroke={isFinished ? '#C59557' : '#5DAE84'}
+              strokeWidth="7.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M181 132 C203 130, 213 144, 210 161"
+              fill="none"
+              stroke="rgba(242, 245, 243, 0.25)"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+
+            {/* Spout (left) */}
+            <path
+              d="M99 156 C82 150, 72 138, 66 123"
+              fill="none"
+              stroke={isFinished ? '#C59557' : '#5DAE84'}
+              strokeWidth="8.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M98 154 C83 148, 74 137, 68 124"
+              fill="none"
+              stroke="rgba(242, 245, 243, 0.22)"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+
+            {/* Gongfu teapot body */}
+            <path
+              d="M95 148 C95 123, 114 112, 140 112 C166 112, 185 123, 185 148 C185 177, 168 193, 140 193 C112 193, 95 177, 95 148 Z"
+              fill="url(#teapotBodyGrad)"
+              stroke={isFinished ? '#E2B475' : '#7BCAA0'}
+              strokeWidth="1.8"
+            />
+
+            {/* Subtle specular glaze reflection on pot shoulder */}
+            <path
+              d="M108 134 C112 123, 123 118, 134 117"
+              fill="none"
+              stroke="rgba(242, 245, 243, 0.34)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+
+            {/* Lid rim */}
+            <path
+              d="M111 115 C117 103, 127 99, 140 99 C153 99, 163 103, 169 115 Z"
+              fill="url(#teapotLidGrad)"
+              stroke={isFinished ? '#E6BC82' : '#A4DCBF'}
+              strokeWidth="1.6"
+            />
+
+            {/* Lid knob */}
+            <circle
+              cx="140"
+              cy="94"
+              r="5.5"
+              fill={isFinished ? '#F3D2A2' : '#D9EFE2'}
+            />
+            <circle
+              cx="138.5"
+              cy="92.5"
+              r="1.6"
+              fill="#FFFFFF"
+              fillOpacity="0.65"
+            />
+          </svg>
+        </div>
+
+        {/* Countdown readout */}
+        <div className="mt-2 text-center">
+          <div
+            className="font-mono text-5xl sm:text-6xl font-semibold tracking-tight tabular-nums text-[#F2F5F3]"
+            aria-live="polite"
+          >
+            {formatSeconds(remainingSeconds)}
+          </div>
+          <p
+            className={`mt-2 text-sm font-medium transition-colors duration-200 ${
+              isFinished ? 'text-[#E3B06B]' : isRunning ? 'text-[#7BCAA0]' : 'text-[#97A89E]'
+            }`}
+          >
+            {statusText}
+          </p>
+          <p className="mt-1 text-xs text-[#798C81] tabular-nums">
+            本泡設定 {totalSeconds} 秒 · 鍵盤空白鍵可開始或暫停
+          </p>
+        </div>
+      </div>
+
+      {/* Bottom ergonomic controls & 5-steep quick switcher */}
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onToggleRun}
+            className={`inline-flex min-h-[48px] min-w-[152px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171D1A] active:scale-[0.98] cursor-pointer ${
+              isFinished
+                ? 'bg-[#D49B54] text-[#14100A] hover:bg-[#E0AA64] focus-visible:ring-[#D49B54]'
+                : 'bg-[#4D9A72] text-[#0B130F] hover:bg-[#5CAE83] focus-visible:ring-[#4D9A72]'
+            }`}
+          >
+            {isFinished ? (
+              <SkipForward className="h-4 w-4" aria-hidden="true" />
+            ) : isRunning ? (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{primaryLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onResetCurrent}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#1E2622] px-4 py-3 text-sm font-medium text-[#E4EBE7] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[#26312B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>重設本泡</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onResetAll}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-transparent px-4 py-3 text-sm font-medium text-[#97A89E] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#F2F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>重設五泡</span>
+          </button>
+        </div>
+
+        {/* 5-steep quick selector strip */}
+        <div
+          role="tablist"
+          aria-label="快速切換泡數"
+          className="grid grid-cols-5 gap-1.5 border-t border-white/[0.08] pt-4"
+        >
+          {STEEP_LABELS.map((label, idx) => {
+            const isActive = idx === currentSteepIndex;
+            const isDone = completedSteeps[idx];
+            return (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelectSteep(idx)}
+                className={`min-h-[44px] rounded-lg px-2 py-2 text-center text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
+                  isActive
+                    ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/45'
+                    : isDone
+                      ? 'bg-[#1E2622]/70 text-[#8EC9A8] border border-transparent hover:bg-[#1E2622]'
+                      : 'bg-transparent text-[#8F9F96] border border-transparent hover:bg-white/[0.04] hover:text-[#F2F5F3]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
