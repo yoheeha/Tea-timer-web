@@ -184,18 +184,6 @@ export function SteepControlPanel({
             );
           })}
         </div>
-
-        {/* Quiet shortcut row to open modal for adding 6th+ steep or custom tea */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#899B91]">
-          <span>需要新增自訂茶種或擴充第六泡以上設定？</span>
-          <button
-            type="button"
-            onClick={() => onOpenTeaManager('create-new')}
-            className="font-medium text-[#7BCAA0] hover:text-[#98DAB6] hover:underline whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] rounded px-1 py-0.5 cursor-pointer"
-          >
-            + 新增自訂茶種
-          </button>
-        </div>
       </div>
 
       {/* Guoyue traditional Chinese sound controls */}

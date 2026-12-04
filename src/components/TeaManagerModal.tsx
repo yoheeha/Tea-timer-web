@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Reorder } from 'motion/react';
 import {
   X,
   Plus,
@@ -7,6 +8,7 @@ import {
   RotateCcw,
   Check,
   Sparkles,
+  GripVertical,
 } from 'lucide-react';
 import {
   BUILT_IN_TEAS,
@@ -30,6 +32,7 @@ interface TeaManagerModalProps {
   onCreateTea: (tea: TeaProfile) => void;
   onDeleteTea: (teaId: string) => void;
   onResetBuiltInTea: (teaId: string) => void;
+  onReorderTeas: (nextTeas: TeaProfile[]) => void;
 }
 
 function makeDraftNewTea(): TeaProfile {
@@ -44,6 +47,72 @@ function makeDraftNewTea(): TeaProfile {
   };
 }
 
+interface DraggableTeaItemProps {
+  tea: TeaProfile;
+  isSelected: boolean;
+  onSelect: () => void;
+}
+
+function DraggableTeaItem({ tea, isSelected, onSelect }: DraggableTeaItemProps) {
+  const [isDragging, setIsDragging] = useState(false);
+  const draggedRecentlyRef = useRef(false);
+
+  return (
+    <Reorder.Item
+      value={tea}
+      onDragStart={() => {
+        setIsDragging(true);
+        draggedRecentlyRef.current = true;
+      }}
+      onDragEnd={() => {
+        setIsDragging(false);
+        window.setTimeout(() => {
+          draggedRecentlyRef.current = false;
+        }, 120);
+      }}
+      className={`list-none select-none touch-none rounded-xl border transition-colors duration-150 ${
+        isDragging
+          ? 'z-30 border-[#4D9A72]/70 bg-[#1F2D26] shadow-xl shadow-black/50 cursor-grabbing'
+          : isSelected
+            ? 'border-[#4D9A72]/45 bg-[#4D9A72]/20 text-[#F2F5F3] cursor-grab'
+            : 'border-transparent bg-transparent text-[#B9C8BF] hover:bg-white/[0.04] hover:text-[#F2F5F3] cursor-grab'
+      }`}
+    >
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => {
+          if (draggedRecentlyRef.current) return;
+          onSelect();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className="flex min-h-[46px] w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] rounded-xl"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <GripVertical
+            className="h-4 w-4 shrink-0 text-[#6F8378]"
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <div className="font-medium truncate">{tea.name}</div>
+            <div className="text-[11px] text-[#7D9085]">
+              {tea.isBuiltIn ? '內建' : '自訂'}
+            </div>
+          </div>
+        </div>
+        <span className="text-xs font-mono tabular-nums text-[#84978C] shrink-0">
+          {tea.steeps.length} 泡
+        </span>
+      </div>
+    </Reorder.Item>
+  );
+}
+
 export function TeaManagerModal({
   isOpen,
   initialMode,
@@ -54,6 +123,7 @@ export function TeaManagerModal({
   onCreateTea,
   onDeleteTea,
   onResetBuiltInTea,
+  onReorderTeas,
 }: TeaManagerModalProps) {
   const [isCreating, setIsCreating] = useState(initialMode === 'create-new');
   const [selectedTeaId, setSelectedTeaId] = useState<string>(activeTeaId);
@@ -65,9 +135,14 @@ export function TeaManagerModal({
   const [nameError, setNameError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
 
-  // Re-initialize draft when modal opens
+  const wasOpenRef = useRef(false);
+
+  // Re-initialize draft only when modal transitions from closed to open
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
+
     setNameError('');
     setSavedNotice('');
     if (initialMode === 'create-new') {
@@ -81,7 +156,7 @@ export function TeaManagerModal({
         setDraft({ ...found, steeps: [...found.steeps] });
       }
     }
-  }, [isOpen, initialMode, activeTeaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, initialMode, activeTeaId, teas]);
 
   // Close on Escape and lock body scroll while open
   useEffect(() => {
@@ -100,9 +175,6 @@ export function TeaManagerModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
-
-  const builtInTeas = teas.filter((t) => t.isBuiltIn);
-  const customTeas = teas.filter((t) => !t.isBuiltIn);
 
   const handleSelectSidebarTea = (tea: TeaProfile) => {
     setIsCreating(false);
@@ -141,7 +213,6 @@ export function TeaManagerModal({
   };
 
   const handleRemoveSteep = (index: number) => {
-    // Built-in teas preserve steeps 1-5; custom teas preserve at least 1 steep
     if (draft.isBuiltIn && index < 5) return;
     if (draft.steeps.length <= 1) return;
     setDraft((prev) => ({
@@ -167,7 +238,7 @@ export function TeaManagerModal({
     setSavedNotice('已還原內建五泡預設秒數');
   };
 
-  const handleSubmitSave = (applyAndClose: boolean) => {
+  const handleAddNewTeaToList = () => {
     const trimmedName = draft.name.trim();
     if (!trimmedName) {
       setNameError('請輸入茶種名稱');
@@ -183,18 +254,72 @@ export function TeaManagerModal({
       steeps: draft.steeps.map(clampSeconds),
     };
 
-    if (isCreating) {
-      onCreateTea(cleanTea);
-      setIsCreating(false);
-      setSelectedTeaId(cleanTea.id);
-      setDraft(cleanTea);
-      setSavedNotice('已新增自訂茶種並套用');
-      if (applyAndClose) onClose();
-    } else {
-      onSaveTea(cleanTea, applyAndClose);
-      setSavedNotice('已儲存變更');
-      if (applyAndClose) onClose();
+    onCreateTea(cleanTea);
+    setIsCreating(false);
+    setSelectedTeaId(cleanTea.id);
+    setDraft(cleanTea);
+    setNameError('');
+    setSavedNotice(`已新增「${cleanTea.name}」，可按住左側茶種上下拖拉調整順序`);
+  };
+
+  const handleSaveExistingEdits = () => {
+    if (isCreating) return;
+    const trimmedName = draft.name.trim();
+    if (!trimmedName) {
+      setNameError('請輸入茶種名稱');
+      return;
     }
+
+    const cleanTea: TeaProfile = {
+      ...draft,
+      name: trimmedName.slice(0, 20),
+      temp: draft.temp.trim(),
+      ratio: draft.ratio.trim(),
+      note: draft.note.trim(),
+      steeps: draft.steeps.map(clampSeconds),
+    };
+
+    onSaveTea(cleanTea, false);
+    setDraft(cleanTea);
+    setNameError('');
+    setSavedNotice(`已儲存「${cleanTea.name}」設定`);
+  };
+
+  const handleCancelAction = () => {
+    if (isCreating) {
+      const prevTea = teas.find((t) => t.id === selectedTeaId) ?? teas.find((t) => t.id === activeTeaId) ?? teas[0];
+      setIsCreating(false);
+      if (prevTea) {
+        setSelectedTeaId(prevTea.id);
+        setDraft({ ...prevTea, steeps: [...prevTea.steeps] });
+      }
+      setNameError('');
+      setSavedNotice('');
+      return;
+    }
+    onClose();
+  };
+
+  const handleConfirmAndReturn = () => {
+    if (isCreating) return;
+
+    const trimmedName = draft.name.trim();
+    if (!trimmedName) {
+      setNameError('請輸入茶種名稱');
+      return;
+    }
+
+    const cleanTea: TeaProfile = {
+      ...draft,
+      name: trimmedName.slice(0, 20),
+      temp: draft.temp.trim(),
+      ratio: draft.ratio.trim(),
+      note: draft.note.trim(),
+      steeps: draft.steeps.map(clampSeconds),
+    };
+
+    onSaveTea(cleanTea, true);
+    onClose();
   };
 
   const handleDeleteCurrentCustom = () => {
@@ -239,7 +364,7 @@ export function TeaManagerModal({
               茶種與各泡秒數管理
             </h2>
             <p className="mt-0.5 text-xs text-[#8E9F95]">
-              新增自訂茶種、編輯秒數，或替內建茶種擴充第六泡以後的系統建議秒數
+              按住左側茶種即可上下拖拉調整順序，或新增自訂茶種與第六泡以上系統建議秒數
             </p>
           </div>
 
@@ -255,8 +380,8 @@ export function TeaManagerModal({
 
         {/* Modal Body: 2-pane responsive layout */}
         <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-          {/* Left Directory */}
-          <aside className="border-b border-white/[0.08] bg-[#131816] p-4 md:w-64 md:shrink-0 md:border-b-0 md:border-r md:overflow-y-auto">
+          {/* Left Directory with press-and-hold vertical drag reordering */}
+          <aside className="border-b border-white/[0.08] bg-[#131816] p-4 max-h-56 overflow-y-auto md:max-h-none md:w-64 md:shrink-0 md:border-b-0 md:border-r">
             <button
               type="button"
               onClick={handleStartCreateNew}
@@ -270,72 +395,30 @@ export function TeaManagerModal({
               <span>新增自訂茶種</span>
             </button>
 
-            {/* Built-in teas list */}
-            <div className="mt-5">
-              <div className="px-2 text-xs font-medium text-[#7C8E83]">內建茶種</div>
-              <div className="mt-2 flex gap-1.5 overflow-x-auto md:flex-col md:overflow-visible">
-                {builtInTeas.map((tea) => {
-                  const active = !isCreating && selectedTeaId === tea.id;
-                  return (
-                    <button
-                      key={tea.id}
-                      type="button"
-                      onClick={() => handleSelectSidebarTea(tea)}
-                      className={`flex min-h-[42px] shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
-                        active
-                          ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/45'
-                          : 'border border-transparent text-[#B9C8BF] hover:bg-white/[0.04] hover:text-[#F2F5F3]'
-                      }`}
-                    >
-                      <span className="font-medium truncate">{tea.name}</span>
-                      <span className="text-xs font-mono tabular-nums text-[#84978C] shrink-0">
-                        {tea.steeps.length} 泡
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="mt-4 flex items-center justify-between px-1.5 text-xs text-[#7C8E83]">
+              <span className="font-medium">全部茶種（{teas.length}）</span>
+              <span>按住上下排序</span>
             </div>
 
-            {/* Custom teas list */}
-            <div className="mt-5">
-              <div className="px-2 text-xs font-medium text-[#7C8E83]">
-                自訂茶種（{customTeas.length}）
-              </div>
-              {customTeas.length === 0 ? (
-                <p className="mt-2 px-2 text-xs text-[#6E8075]">
-                  尚未建立自訂茶種，可點擊上方按鈕新增。
-                </p>
-              ) : (
-                <div className="mt-2 flex gap-1.5 overflow-x-auto md:flex-col md:overflow-visible">
-                  {customTeas.map((tea) => {
-                    const active = !isCreating && selectedTeaId === tea.id;
-                    return (
-                      <button
-                        key={tea.id}
-                        type="button"
-                        onClick={() => handleSelectSidebarTea(tea)}
-                        className={`flex min-h-[42px] shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
-                          active
-                            ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/45'
-                            : 'border border-transparent text-[#B9C8BF] hover:bg-white/[0.04] hover:text-[#F2F5F3]'
-                        }`}
-                      >
-                        <span className="font-medium truncate">{tea.name}</span>
-                        <span className="text-xs font-mono tabular-nums text-[#84978C] shrink-0">
-                          {tea.steeps.length} 泡
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <Reorder.Group
+              axis="y"
+              values={teas}
+              onReorder={onReorderTeas}
+              className="mt-2 space-y-1"
+            >
+              {teas.map((tea) => (
+                <DraggableTeaItem
+                  key={tea.id}
+                  tea={tea}
+                  isSelected={!isCreating && selectedTeaId === tea.id}
+                  onSelect={() => handleSelectSidebarTea(tea)}
+                />
+              ))}
+            </Reorder.Group>
           </aside>
 
           {/* Right Editor Pane */}
           <div className="flex-1 overflow-y-auto p-5 sm:p-6">
-            {/* Tea Metadata Fields */}
             {draft.isBuiltIn ? (
               <div className="border-b border-white/[0.08] pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -601,6 +684,23 @@ export function TeaManagerModal({
                   </span>
                 </button>
               </div>
+
+              {/* Dedicated button to add new custom tea while staying in manager for reordering */}
+              {isCreating && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#4D9A72]/30 bg-[#1B2721]/80 px-4 py-3">
+                  <span className="text-xs text-[#BFD9CB]">
+                    新增後會留在管理頁面，方便你直接在左側拖拉調整茶種順序
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddNewTeaToList}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#4D9A72] px-4 py-2 text-xs font-semibold text-[#0B130F] whitespace-nowrap shrink-0 transition-colors hover:bg-[#5CAE83] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>新增此茶種</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -610,7 +710,7 @@ export function TeaManagerModal({
           <div className="flex items-center gap-2 text-xs text-[#7BCAA0] min-h-[20px]">
             {savedNotice && (
               <>
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{savedNotice}</span>
               </>
             )}
@@ -619,16 +719,24 @@ export function TeaManagerModal({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancelAction}
               className="min-h-[44px] rounded-xl border border-white/[0.1] bg-transparent px-4 py-2 text-xs font-medium text-[#A4B5AB] whitespace-nowrap transition-colors hover:bg-white/[0.05] hover:text-[#F2F5F3] cursor-pointer"
             >
               取消
             </button>
 
-            {!isCreating && (
+            {isCreating ? (
               <button
                 type="button"
-                onClick={() => handleSubmitSave(false)}
+                onClick={handleAddNewTeaToList}
+                className="min-h-[44px] rounded-xl border border-[#4D9A72]/50 bg-[#1E2E26] px-4 py-2 text-xs font-semibold text-[#D9EFE2] whitespace-nowrap transition-colors hover:bg-[#273D32] cursor-pointer"
+              >
+                新增到清單
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSaveExistingEdits}
                 className="min-h-[44px] rounded-xl border border-white/[0.12] bg-[#1E2622] px-4 py-2 text-xs font-semibold text-[#E4EBE7] whitespace-nowrap transition-colors hover:bg-[#28342E] cursor-pointer"
               >
                 儲存設定
@@ -637,10 +745,16 @@ export function TeaManagerModal({
 
             <button
               type="button"
-              onClick={() => handleSubmitSave(true)}
-              className="min-h-[44px] rounded-xl bg-[#4D9A72] px-5 py-2 text-xs font-semibold text-[#0B130F] whitespace-nowrap transition-colors hover:bg-[#5CAE83] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+              disabled={isCreating}
+              onClick={handleConfirmAndReturn}
+              title={isCreating ? '請先點擊新增茶種或取消新增，再確認返回倒數' : undefined}
+              className={`min-h-[44px] rounded-xl px-5 py-2 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] ${
+                isCreating
+                  ? 'bg-[#2A312D] text-[#6D7D74] border border-white/[0.06] cursor-not-allowed'
+                  : 'bg-[#4D9A72] text-[#0B130F] hover:bg-[#5CAE83] cursor-pointer'
+              }`}
             >
-              {isCreating ? '建立並開始使用' : '儲存並套用計時'}
+              確認並返回倒數
             </button>
           </div>
         </div>

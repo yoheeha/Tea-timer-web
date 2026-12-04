@@ -37,17 +37,31 @@ function loadSavedTeas(): TeaProfile[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
 
-    // Merge saved overrides for built-in teas (preserving latest recommendedExtended metadata)
-    const savedMap = new Map<string, Partial<TeaProfile>>();
-    const customList: TeaProfile[] = [];
+    // Preserve exact saved order while refreshing built-in recommendedExtended metadata
+    const builtInMap = new Map(defaults.map((b) => [b.id, b]));
+    const seenIds = new Set<string>();
+    const ordered: TeaProfile[] = [];
 
     parsed.forEach((item) => {
-      if (!item || typeof item.id !== 'string') return;
-      const isBuiltIn = BUILT_IN_TEAS.some((b) => b.id === item.id);
-      if (isBuiltIn) {
-        savedMap.set(item.id, item);
-      } else if (typeof item.name === 'string' && item.name.trim() && Array.isArray(item.steeps) && item.steeps.length > 0) {
-        customList.push({
+      if (!item || typeof item.id !== 'string' || seenIds.has(item.id)) return;
+      const baseBuiltIn = builtInMap.get(item.id);
+      if (baseBuiltIn) {
+        seenIds.add(baseBuiltIn.id);
+        ordered.push({
+          ...baseBuiltIn,
+          steeps:
+            Array.isArray(item.steeps) && item.steeps.length >= 5
+              ? item.steeps.slice(0, 12).map((s: unknown) => clampSeconds(Number(s)))
+              : [...baseBuiltIn.steeps],
+        });
+      } else if (
+        typeof item.name === 'string' &&
+        item.name.trim() &&
+        Array.isArray(item.steeps) &&
+        item.steeps.length > 0
+      ) {
+        seenIds.add(item.id);
+        ordered.push({
           id: item.id,
           name: item.name.trim().slice(0, 20),
           isBuiltIn: false,
@@ -59,18 +73,14 @@ function loadSavedTeas(): TeaProfile[] {
       }
     });
 
-    const mergedBuiltIns = defaults.map((base) => {
-      const override = savedMap.get(base.id);
-      if (override && Array.isArray(override.steeps) && override.steeps.length >= 5) {
-        return {
-          ...base,
-          steeps: override.steeps.slice(0, 12).map((s) => clampSeconds(Number(s))),
-        };
+    // Append any newly added built-in teas not yet present in saved storage
+    defaults.forEach((base) => {
+      if (!seenIds.has(base.id)) {
+        ordered.push(base);
       }
-      return base;
     });
 
-    return [...mergedBuiltIns, ...customList];
+    return ordered.length > 0 ? ordered : defaults;
   } catch {
     return defaults;
   }
@@ -372,6 +382,10 @@ export default function App() {
     [activeTea.id, switchToTea],
   );
 
+  const handleReorderTeas = useCallback((nextTeas: TeaProfile[]) => {
+    setTeas(nextTeas);
+  }, []);
+
   const handleChangeVoice = useCallback(
     (nextVoice: GuoyueVoice) => {
       setVoice(nextVoice);
@@ -572,6 +586,7 @@ export default function App() {
         onCreateTea={handleCreateTea}
         onDeleteTea={handleDeleteTea}
         onResetBuiltInTea={handleResetBuiltInTea}
+        onReorderTeas={handleReorderTeas}
       />
 
       {/* Quiet minimal footer */}

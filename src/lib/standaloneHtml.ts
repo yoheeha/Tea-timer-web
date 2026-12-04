@@ -104,6 +104,7 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
     button:active { transform: scale(0.98); }
     .btn-primary { background: var(--jade); color: #0B130F; min-width: 144px; }
     .btn-primary:hover { background: var(--jade-bright); }
+    .btn-primary:disabled { background: #2A312D; color: #6D7D74; border: 1px solid rgba(242,245,243,0.06); cursor: not-allowed; transform: none; }
     .btn-secondary { background: var(--surface-elev); color: var(--text); border: 1px solid var(--border); }
     .btn-secondary:hover { background: #26322C; }
     .btn-manage { min-height: 38px; padding: 0 14px; font-size: 0.82rem; background: #203028; color: #D9EFE2; border: 1px solid rgba(77,154,114,0.45); }
@@ -152,11 +153,14 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
     .modal-side { background: var(--surface-dark); border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
     .modal-main { padding: 20px 22px; overflow-y: auto; }
     .side-btn {
-      width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px; background: transparent;
-      color: #B9C8BF; display: flex; justify-content: space-between; align-items: center; font-size: 0.86rem; font-weight: 500; margin-bottom: 4px;
+      width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 10px; background: transparent;
+      color: #B9C8BF; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.86rem; font-weight: 500; margin-bottom: 4px; cursor: grab;
     }
     .side-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); }
     .side-btn.active { background: rgba(77,154,114,0.2); color: var(--text); border: 1px solid rgba(77,154,114,0.45); }
+    .side-btn.dragging { opacity: 0.45; cursor: grabbing; }
+    .side-btn.drag-over { border: 1px solid var(--jade-bright); background: rgba(77,154,114,0.25); }
     .side-label { font-size: 0.74rem; color: #7C8E83; margin: 14px 4px 6px; }
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
     .field-full { grid-column: 1 / -1; }
@@ -267,7 +271,7 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
       </div>
       <div class="modal-foot">
         <button class="btn-secondary" id="modalCancelBtn" type="button" style="min-height:40px;">取消</button>
-        <button class="btn-primary" id="modalSaveBtn" type="button" style="min-height:40px;">儲存並套用</button>
+        <button class="btn-primary" id="modalSaveBtn" type="button" style="min-height:40px;">確認並返回倒數</button>
       </div>
     </div>
   </div>
@@ -311,6 +315,7 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
     // Modal draft state
     let modalDraft = null;
     let modalIsCreating = false;
+    let modalPrevTeaId = activeTeaId;
 
     const potWrap = document.getElementById('potWrap');
     const progressRing = document.getElementById('progressRing');
@@ -439,26 +444,56 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
       });
       modalSide.appendChild(addBtn);
 
-      const renderGroup = (title, list) => {
-        const lbl = document.createElement('div');
-        lbl.className = 'side-label';
-        lbl.textContent = title;
-        modalSide.appendChild(lbl);
-        list.forEach((t) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'side-btn' + (!modalIsCreating && modalDraft && modalDraft.id === t.id ? ' active' : '');
-          b.innerHTML = '<span>' + t.name + '</span><span style="font-family:monospace;font-size:0.75rem;opacity:0.75;">' + t.steeps.length + ' 泡</span>';
-          b.addEventListener('click', () => {
-            modalIsCreating = false;
-            modalDraft = JSON.parse(JSON.stringify(t));
-            renderModal();
-          });
-          modalSide.appendChild(b);
+      const lbl = document.createElement('div');
+      lbl.className = 'side-label';
+      lbl.textContent = '全部茶種（按住可上下拖拉排序）';
+      modalSide.appendChild(lbl);
+
+      let dragFromIdx = null;
+      teas.forEach((t, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.draggable = true;
+        b.className = 'side-btn' + (!modalIsCreating && modalDraft && modalDraft.id === t.id ? ' active' : '');
+        b.innerHTML =
+          '<span style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+            '<span style="color:#6F8378;font-size:0.9rem;">⋮⋮</span>' +
+            '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + t.name + '</span>' +
+          '</span>' +
+          '<span style="font-family:monospace;font-size:0.75rem;opacity:0.75;flex-shrink:0;">' + t.steeps.length + ' 泡</span>';
+        b.addEventListener('click', () => {
+          modalIsCreating = false;
+          modalPrevTeaId = t.id;
+          modalDraft = JSON.parse(JSON.stringify(t));
+          renderModal();
         });
-      };
-      renderGroup('內建茶種', teas.filter((t) => t.isBuiltIn));
-      renderGroup('自訂茶種', teas.filter((t) => !t.isBuiltIn));
+        b.addEventListener('dragstart', () => {
+          dragFromIdx = idx;
+          b.classList.add('dragging');
+        });
+        b.addEventListener('dragend', () => {
+          dragFromIdx = null;
+          b.classList.remove('dragging');
+          modalSide.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        });
+        b.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (dragFromIdx !== null && dragFromIdx !== idx) b.classList.add('drag-over');
+        });
+        b.addEventListener('dragleave', () => b.classList.remove('drag-over'));
+        b.addEventListener('drop', (e) => {
+          e.preventDefault();
+          b.classList.remove('drag-over');
+          if (dragFromIdx === null || dragFromIdx === idx) return;
+          const [moved] = teas.splice(dragFromIdx, 1);
+          teas.splice(idx, 0, moved);
+          dragFromIdx = null;
+          saveTeas();
+          renderRightPanel();
+          renderModal();
+        });
+        modalSide.appendChild(b);
+      });
 
       modalMain.innerHTML = '';
       if (modalDraft.isBuiltIn) {
@@ -531,10 +566,35 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
         });
         modalMain.appendChild(addSteepBtn);
       }
+
+      if (modalIsCreating) {
+        const createBar = document.createElement('div');
+        createBar.className = 'guidance';
+        createBar.style.display = 'flex';
+        createBar.style.alignItems = 'center';
+        createBar.style.justifyContent = 'space-between';
+        createBar.style.gap = '10px';
+        createBar.style.marginTop = '16px';
+        createBar.innerHTML = '<span>新增後會留在管理頁面，可直接在左側拖拉調整茶種順序</span><button id="confirmAddTeaBtn" class="btn-primary" type="button" style="min-height:38px;min-width:auto;padding:0 14px;font-size:0.82rem;">+ 新增此茶種</button>';
+        createBar.querySelector('#confirmAddTeaBtn').addEventListener('click', () => {
+          const trimmed = (modalDraft.name || '').trim();
+          if (!trimmed) return;
+          modalDraft.name = trimmed.slice(0, 20);
+          teas.push(modalDraft);
+          saveTeas();
+          modalIsCreating = false;
+          renderRightPanel();
+          renderModal();
+        });
+        modalMain.appendChild(createBar);
+      }
+      const saveBtn = document.getElementById('modalSaveBtn');
+      if (saveBtn) saveBtn.disabled = modalIsCreating;
     }
 
     function openModal() {
       modalIsCreating = false;
+      modalPrevTeaId = getActiveTea().id;
       modalDraft = JSON.parse(JSON.stringify(getActiveTea()));
       modalBackdrop.classList.add('open');
       renderModal();
@@ -543,26 +603,33 @@ export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: strin
 
     document.getElementById('openModalBtn').addEventListener('click', openModal);
     document.getElementById('closeModalBtn').addEventListener('click', closeModal);
-    document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+    document.getElementById('modalCancelBtn').addEventListener('click', () => {
+      if (modalIsCreating) {
+        modalIsCreating = false;
+        const prev = teas.find((t) => t.id === modalPrevTeaId) || getActiveTea();
+        modalDraft = JSON.parse(JSON.stringify(prev));
+        renderModal();
+        return;
+      }
+      closeModal();
+    });
     modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
 
     document.getElementById('modalSaveBtn').addEventListener('click', () => {
-      if (!modalDraft) return;
+      if (modalIsCreating || !modalDraft) return;
       const trimmed = (modalDraft.name || '').trim();
-      if (!trimmed) { return; }
-      modalDraft.name = trimmed.slice(0, 20);
-      if (modalIsCreating) {
-        teas.push(modalDraft);
-      } else {
+      if (trimmed) {
+        modalDraft.name = trimmed.slice(0, 20);
         teas = teas.map((t) => (t.id === modalDraft.id ? modalDraft : t));
+        activeTeaId = modalDraft.id;
       }
       saveTeas();
+      const targetTea = getActiveTea();
       stopInterval();
-      activeTeaId = modalDraft.id;
       currentIdx = 0;
-      remaining = modalDraft.steeps[0] || 0;
+      remaining = targetTea.steeps[0] || 0;
       finished = false;
-      completed = modalDraft.steeps.map(() => false);
+      completed = targetTea.steeps.map(() => false);
       closeModal();
       renderRightPanel();
       renderStage();
