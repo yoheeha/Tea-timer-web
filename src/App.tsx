@@ -329,13 +329,6 @@ export default function App() {
     volume,
   ]);
 
-  const handleResetCurrent = useCallback(() => {
-    endTimestampRef.current = null;
-    setIsRunning(false);
-    setIsFinished(false);
-    setRemainingSeconds(activeTea.steeps[currentSteepIndex] ?? 0);
-  }, [activeTea.steeps, currentSteepIndex]);
-
   const handleResetAll = useCallback(() => {
     endTimestampRef.current = null;
     setIsRunning(false);
@@ -462,8 +455,6 @@ export default function App() {
       if (e.code === 'Space') {
         e.preventDefault();
         handleToggleRun();
-      } else if (e.key === 'r' || e.key === 'R') {
-        handleResetCurrent();
       } else if (e.key >= '1' && e.key <= '9') {
         const idx = Number(e.key) - 1;
         if (idx < activeTea.steeps.length) {
@@ -474,7 +465,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, modalOpen, handleToggleRun, handleResetCurrent, handleSelectSteep, activeTea.steeps.length]);
+  }, [activeTab, modalOpen, handleToggleRun, handleSelectSteep, activeTea.steeps.length]);
 
   const audioConfig = useMemo<SavedAudioConfig>(
     () => ({ voice, muted, volume }),
@@ -657,7 +648,6 @@ export default function App() {
                 theme={displayTheme}
                 burstTrigger={burstTrigger}
                 onToggleRun={handleToggleRun}
-                onResetCurrent={handleResetCurrent}
                 onResetAll={handleResetAll}
                 onSelectSteep={handleSelectSteep}
               />

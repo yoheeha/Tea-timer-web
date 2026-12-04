@@ -330,12 +330,18 @@ export function buildStandaloneGitHubHtml(
       border-radius: 12px; padding: 10px 12px; margin: 10px 0 16px;
     }
     .edit-row {
-      display: grid; grid-template-columns: 92px 1fr 78px 34px; align-items: center; gap: 10px;
+      display: grid; grid-template-columns: 92px 1fr auto 34px; align-items: center; gap: 10px;
       padding: 10px 0; border-bottom: 1px solid var(--border);
     }
     .edit-row input[type="range"], .vol-slider { width: 100%; accent-color: var(--jade); }
-    .edit-row input[type="number"] {
-      width: 72px; height: 36px; text-align: right; background: var(--input-bg); color: var(--text);
+    .sec-stepper { display: inline-flex; align-items: center; gap: 5px; }
+    .step-btn {
+      width: 34px; height: 36px; min-height: 36px; padding: 0; border-radius: 8px;
+      background: var(--surface-elev); color: var(--text); border: 1px solid var(--border); font-size: 1rem;
+    }
+    .step-btn:hover { background: var(--surface-elev-hover); }
+    .sec-input {
+      width: 60px; height: 36px; text-align: right; background: var(--input-bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; font: inherit; font-variant-numeric: tabular-nums;
     }
     .add-steep-btn {
@@ -451,7 +457,6 @@ export function buildStandaloneGitHubHtml(
 
         <div class="btn-row">
           <button class="btn-primary" id="primaryBtn">開始計時</button>
-          <button class="btn-secondary" id="resetOneBtn">重設本泡</button>
           <button class="btn-secondary" id="resetAllBtn">重設全部</button>
         </div>
       </section>
@@ -803,10 +808,14 @@ export function buildStandaloneGitHubHtml(
         row.innerHTML =
           '<div><div style="font-size:0.86rem;font-weight:600;">' + steepLabel(idx) + '</div><div style="font-size:0.72rem;color:var(--dim);">' + fmtReadable(sec) + '</div></div>' +
           '<input type="range" min="0" max="300" step="5" value="' + sec + '" />' +
-          '<input type="number" min="0" max="300" value="' + sec + '" />' +
-          '<button type="button" style="min-height:34px;padding:0;background:transparent;color:var(--muted);"' + (canDel ? '' : ' disabled') + '>×</button>';
+          '<div class="sec-stepper">' +
+            '<button type="button" class="step-btn" data-act="dec" aria-label="減少 1 秒">−</button>' +
+            '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="sec-input" value="' + sec + '" />' +
+            '<button type="button" class="step-btn" data-act="inc" aria-label="增加 1 秒">+</button>' +
+          '</div>' +
+          '<button type="button" data-act="del" style="min-height:34px;padding:0;background:transparent;color:var(--muted);"' + (canDel ? '' : ' disabled') + '>×</button>';
         const r = row.querySelector('input[type="range"]');
-        const n = row.querySelector('input[type="number"]');
+        const n = row.querySelector('.sec-input');
         const update = (v) => {
           const c = clamp(v);
           modalDraft.steeps[idx] = c;
@@ -815,8 +824,13 @@ export function buildStandaloneGitHubHtml(
           row.querySelector('div div:last-child').textContent = fmtReadable(c);
         };
         r.addEventListener('input', (e) => update(e.target.value));
-        n.addEventListener('change', (e) => update(e.target.value));
-        row.querySelector('button').addEventListener('click', () => {
+        n.addEventListener('input', (e) => {
+          const digits = String(e.target.value || '').replace(/\\D/g, '');
+          update(digits === '' ? 0 : parseInt(digits, 10));
+        });
+        row.querySelector('[data-act="dec"]').addEventListener('click', () => update(modalDraft.steeps[idx] - 1));
+        row.querySelector('[data-act="inc"]').addEventListener('click', () => update(modalDraft.steeps[idx] + 1));
+        row.querySelector('[data-act="del"]').addEventListener('click', () => {
           if (!canDel) return;
           modalDraft.steeps.splice(idx, 1);
           renderModal();
@@ -1126,13 +1140,6 @@ export function buildStandaloneGitHubHtml(
       }
     });
 
-    document.getElementById('resetOneBtn').addEventListener('click', () => {
-      stopInterval();
-      remaining = getActiveTea().steeps[currentIdx] || 0;
-      finished = false;
-      renderRightPanel();
-      renderStage();
-    });
     document.getElementById('resetAllBtn').addEventListener('click', () => {
       stopInterval();
       const tea = getActiveTea();

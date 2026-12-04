@@ -739,8 +739,8 @@ export function TeaManagerModal({
                         <div className="flex items-center justify-end gap-1.5 shrink-0">
                           <button
                             type="button"
-                            aria-label={`${getSteepLabel(idx)}減少 5 秒`}
-                            onClick={() => handleUpdateSteepSec(idx, seconds - 5)}
+                            aria-label={`${getSteepLabel(idx)}減少 1 秒`}
+                            onClick={() => handleUpdateSteepSec(idx, seconds - 1)}
                             className="inline-flex h-10 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-body)] transition-colors hover:bg-[var(--bg-elevated-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -748,14 +748,16 @@ export function TeaManagerModal({
 
                           <div className="relative flex items-center">
                             <input
-                              type="number"
-                              min={MIN_STEEP_SECONDS}
-                              max={MAX_STEEP_SECONDS}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={3}
                               value={seconds}
                               aria-label={`${getSteepLabel(idx)}秒數輸入`}
                               onChange={(e) => {
-                                const parsed = parseInt(e.target.value, 10);
-                                handleUpdateSteepSec(idx, Number.isNaN(parsed) ? 0 : parsed);
+                                const digits = e.target.value.replace(/\D/g, '');
+                                const parsed = digits === '' ? 0 : parseInt(digits, 10);
+                                handleUpdateSteepSec(idx, parsed);
                               }}
                               className="h-10 w-[68px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 pr-6 text-right font-mono text-sm font-medium tabular-nums text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                             />
@@ -766,8 +768,8 @@ export function TeaManagerModal({
 
                           <button
                             type="button"
-                            aria-label={`${getSteepLabel(idx)}增加 5 秒`}
-                            onClick={() => handleUpdateSteepSec(idx, seconds + 5)}
+                            aria-label={`${getSteepLabel(idx)}增加 1 秒`}
+                            onClick={() => handleUpdateSteepSec(idx, seconds + 1)}
                             className="inline-flex h-10 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-body)] transition-colors hover:bg-[var(--bg-elevated-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />

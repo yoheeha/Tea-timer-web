@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Play, Pause, RotateCcw, Check, RefreshCw } from 'lucide-react';
+import { Play, Pause, Check, RefreshCw } from 'lucide-react';
 import {
   formatSeconds,
   getSteepLabel,
@@ -17,7 +17,6 @@ interface TeapotStageProps {
   theme: 'dark' | 'light';
   burstTrigger: number;
   onToggleRun: () => void;
-  onResetCurrent: () => void;
   onResetAll: () => void;
   onSelectSteep: (index: number) => void;
 }
@@ -63,7 +62,6 @@ export function TeapotStage({
   theme,
   burstTrigger,
   onToggleRun,
-  onResetCurrent,
   onResetAll,
   onSelectSteep,
 }: TeapotStageProps) {
@@ -805,17 +803,8 @@ export function TeapotStage({
 
           <button
             type="button"
-            onClick={onResetCurrent}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-sm font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--bg-elevated-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>重設本泡</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onResetAll}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-transparent px-4 py-3 text-sm font-medium text-[var(--text-secondary)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--bg-hover-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--bg-elevated-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>重設全部</span>
