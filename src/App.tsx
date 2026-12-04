@@ -3,15 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { TeapotStage } from './components/TeapotStage';
 import { SteepControlPanel } from './components/SteepControlPanel';
+import { TeaManagerModal } from './components/TeaManagerModal';
 import { GitHubDeployPanel } from './components/GitHubDeployPanel';
 import {
-  MAX_STEEP_SECONDS,
-  MIN_STEEP_SECONDS,
-  TEA_PRESETS,
+  BUILT_IN_TEAS,
+  clampSeconds,
+  cloneBuiltInTeas,
+  getSteepLabel,
+  type TeaProfile,
 } from './lib/teaPresets';
 import {
   playGuoyueMelody,
@@ -22,24 +25,67 @@ import { buildStandaloneGitHubHtml } from './lib/standaloneHtml';
 
 type ActiveTab = 'timer' | 'github';
 
-const STORAGE_KEY_STEEPS = 'tea_timer_steeps_v1';
+const STORAGE_KEY_TEAS = 'tea_timer_profiles_v3';
+const STORAGE_KEY_ACTIVE_TEA = 'tea_timer_active_tea_v3';
 const STORAGE_KEY_AUDIO = 'tea_timer_audio_v1';
 
-function loadSavedSteeps(): [number, number, number, number, number] {
+function loadSavedTeas(): TeaProfile[] {
+  const defaults = cloneBuiltInTeas();
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY_STEEPS);
-    if (!raw) return [...TEA_PRESETS[0].steeps];
+    const raw = window.localStorage.getItem(STORAGE_KEY_TEAS);
+    if (!raw) return defaults;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length === 5) {
-      const normalized = parsed.map((n) =>
-        Math.max(MIN_STEEP_SECONDS, Math.min(MAX_STEEP_SECONDS, Math.round(Number(n) || 0))),
-      );
-      return normalized as [number, number, number, number, number];
+    if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
+
+    // Merge saved overrides for built-in teas (preserving latest recommendedExtended metadata)
+    const savedMap = new Map<string, Partial<TeaProfile>>();
+    const customList: TeaProfile[] = [];
+
+    parsed.forEach((item) => {
+      if (!item || typeof item.id !== 'string') return;
+      const isBuiltIn = BUILT_IN_TEAS.some((b) => b.id === item.id);
+      if (isBuiltIn) {
+        savedMap.set(item.id, item);
+      } else if (typeof item.name === 'string' && item.name.trim() && Array.isArray(item.steeps) && item.steeps.length > 0) {
+        customList.push({
+          id: item.id,
+          name: item.name.trim().slice(0, 20),
+          isBuiltIn: false,
+          temp: typeof item.temp === 'string' ? item.temp : '',
+          ratio: typeof item.ratio === 'string' ? item.ratio : '',
+          note: typeof item.note === 'string' ? item.note : '',
+          steeps: item.steeps.slice(0, 12).map((s: unknown) => clampSeconds(Number(s))),
+        });
+      }
+    });
+
+    const mergedBuiltIns = defaults.map((base) => {
+      const override = savedMap.get(base.id);
+      if (override && Array.isArray(override.steeps) && override.steeps.length >= 5) {
+        return {
+          ...base,
+          steeps: override.steeps.slice(0, 12).map((s) => clampSeconds(Number(s))),
+        };
+      }
+      return base;
+    });
+
+    return [...mergedBuiltIns, ...customList];
+  } catch {
+    return defaults;
+  }
+}
+
+function loadSavedActiveTeaId(teas: TeaProfile[]): string {
+  try {
+    const savedId = window.localStorage.getItem(STORAGE_KEY_ACTIVE_TEA);
+    if (savedId && teas.some((t) => t.id === savedId)) {
+      return savedId;
     }
   } catch {
-    // Ignore storage read errors
+    // Ignore storage errors
   }
-  return [...TEA_PRESETS[0].steeps];
+  return teas[0].id;
 }
 
 function loadSavedAudio(): { voice: GuoyueVoice; muted: boolean; volume: number } {
@@ -70,14 +116,28 @@ function loadSavedAudio(): { voice: GuoyueVoice; muted: boolean; volume: number 
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('timer');
-  const [steeps, setSteeps] = useState<[number, number, number, number, number]>(loadSavedSteeps);
+  const [teas, setTeas] = useState<TeaProfile[]>(loadSavedTeas);
+  const [activeTeaId, setActiveTeaId] = useState<string>(() => loadSavedActiveTeaId(loadSavedTeas()));
+
+  const activeTea = useMemo(
+    () => teas.find((t) => t.id === activeTeaId) ?? teas[0],
+    [teas, activeTeaId],
+  );
+
   const [currentSteepIndex, setCurrentSteepIndex] = useState(0);
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(() => loadSavedSteeps()[0]);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(() => activeTea.steeps[0] ?? 0);
   const [isRunning, setIsRunning] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
-  const [completedSteeps, setCompletedSteeps] = useState<boolean[]>([false, false, false, false, false]);
+  const [completedSteeps, setCompletedSteeps] = useState<boolean[]>(() =>
+    activeTea.steeps.map(() => false),
+  );
 
-  const initialAudio = loadSavedAudio();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalInitialMode, setModalInitialMode] = useState<'edit-current' | 'create-new'>(
+    'edit-current',
+  );
+
+  const initialAudio = useMemo(loadSavedAudio, []);
   const [voice, setVoice] = useState<GuoyueVoice>(initialAudio.voice);
   const [muted, setMuted] = useState<boolean>(initialAudio.muted);
   const [volume, setVolume] = useState<number>(initialAudio.volume);
@@ -96,11 +156,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY_STEEPS, JSON.stringify(steeps));
+      window.localStorage.setItem(STORAGE_KEY_TEAS, JSON.stringify(teas));
     } catch {
       // Ignore storage write errors
     }
-  }, [steeps]);
+  }, [teas]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_ACTIVE_TEA, activeTea.id);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [activeTea.id]);
 
   const completeCurrentSteep = useCallback((steepIdx: number) => {
     endTimestampRef.current = null;
@@ -137,44 +205,63 @@ export default function App() {
 
   // Update browser tab title during active brewing
   useEffect(() => {
+    const steepLabel = getSteepLabel(currentSteepIndex);
     if (isRunning) {
       const mins = Math.floor(remainingSeconds / 60);
       const secs = remainingSeconds % 60;
       const fmt = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      document.title = `${fmt} · 第${currentSteepIndex + 1}泡 · 茶韻計時`;
+      document.title = `${fmt} · ${activeTea.name} ${steepLabel} · 茶韻計時`;
     } else if (isFinished) {
-      document.title = `請出湯 · 第${currentSteepIndex + 1}泡 · 茶韻計時`;
+      document.title = `請出湯 · ${activeTea.name} ${steepLabel} · 茶韻計時`;
     } else {
       document.title = '茶韻計時 · 泡茶倒數器';
     }
-  }, [isRunning, isFinished, remainingSeconds, currentSteepIndex]);
+  }, [isRunning, isFinished, remainingSeconds, currentSteepIndex, activeTea.name]);
+
+  const switchToTea = useCallback((tea: TeaProfile) => {
+    endTimestampRef.current = null;
+    setIsRunning(false);
+    setIsFinished(false);
+    setActiveTeaId(tea.id);
+    setCurrentSteepIndex(0);
+    setRemainingSeconds(tea.steeps[0] ?? 0);
+    setCompletedSteeps(tea.steeps.map(() => false));
+  }, []);
+
+  const handleSelectTeaById = useCallback(
+    (teaId: string) => {
+      const found = teas.find((t) => t.id === teaId);
+      if (found) switchToTea(found);
+    },
+    [teas, switchToTea],
+  );
 
   const handleSelectSteep = useCallback(
     (index: number) => {
+      if (index < 0 || index >= activeTea.steeps.length) return;
       endTimestampRef.current = null;
       setIsRunning(false);
       setIsFinished(false);
       setCurrentSteepIndex(index);
-      setRemainingSeconds(steeps[index]);
+      setRemainingSeconds(activeTea.steeps[index] ?? 0);
     },
-    [steeps],
+    [activeTea.steeps],
   );
 
   const handleToggleRun = useCallback(() => {
     if (isFinished) {
-      const nextIdx = (currentSteepIndex + 1) % 5;
+      const nextIdx = (currentSteepIndex + 1) % activeTea.steeps.length;
       handleSelectSteep(nextIdx);
       return;
     }
 
-    const targetDuration = steeps[currentSteepIndex];
+    const targetDuration = activeTea.steeps[currentSteepIndex] ?? 0;
     if (targetDuration === 0) {
       completeCurrentSteep(currentSteepIndex);
       return;
     }
 
     if (isRunning) {
-      // Pause
       if (endTimestampRef.current !== null) {
         const left = Math.max(1, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
         setRemainingSeconds(left);
@@ -182,7 +269,6 @@ export default function App() {
       endTimestampRef.current = null;
       setIsRunning(false);
     } else {
-      // Start or resume
       const startFrom = remainingSeconds > 0 ? remainingSeconds : targetDuration;
       endTimestampRef.current = Date.now() + startFrom * 1000;
       setRemainingSeconds(startFrom);
@@ -194,8 +280,8 @@ export default function App() {
   }, [
     isFinished,
     currentSteepIndex,
+    activeTea.steeps,
     handleSelectSteep,
-    steeps,
     completeCurrentSteep,
     isRunning,
     remainingSeconds,
@@ -207,46 +293,84 @@ export default function App() {
     endTimestampRef.current = null;
     setIsRunning(false);
     setIsFinished(false);
-    setRemainingSeconds(steeps[currentSteepIndex]);
-  }, [steeps, currentSteepIndex]);
+    setRemainingSeconds(activeTea.steeps[currentSteepIndex] ?? 0);
+  }, [activeTea.steeps, currentSteepIndex]);
 
   const handleResetAll = useCallback(() => {
     endTimestampRef.current = null;
     setIsRunning(false);
     setIsFinished(false);
-    setCompletedSteeps([false, false, false, false, false]);
+    setCompletedSteeps(activeTea.steeps.map(() => false));
     setCurrentSteepIndex(0);
-    setRemainingSeconds(steeps[0]);
-  }, [steeps]);
+    setRemainingSeconds(activeTea.steeps[0] ?? 0);
+  }, [activeTea.steeps]);
 
-  const handleUpdateSteep = useCallback(
-    (index: number, rawSeconds: number) => {
-      const clamped = Math.max(
-        MIN_STEEP_SECONDS,
-        Math.min(MAX_STEEP_SECONDS, Math.round(rawSeconds)),
-      );
-      setSteeps((prev) => {
-        const next = [...prev] as [number, number, number, number, number];
-        next[index] = clamped;
-        return next;
-      });
-      if (index === currentSteepIndex && !isRunning) {
-        setRemainingSeconds(clamped);
-        setIsFinished(false);
+  const handleOpenTeaManager = useCallback((mode: 'edit-current' | 'create-new') => {
+    setModalInitialMode(mode);
+    setModalOpen(true);
+  }, []);
+
+  const handleSaveTea = useCallback(
+    (updatedTea: TeaProfile, selectAfterSave = false) => {
+      setTeas((prev) => prev.map((t) => (t.id === updatedTea.id ? updatedTea : t)));
+
+      if (selectAfterSave) {
+        switchToTea(updatedTea);
+      } else if (updatedTea.id === activeTea.id) {
+        // Sync current steep bounds and remaining time when editing active tea
+        const nextIndex = Math.min(currentSteepIndex, updatedTea.steeps.length - 1);
+        setCurrentSteepIndex(nextIndex);
+        setCompletedSteeps((prev) =>
+          updatedTea.steeps.map((_, idx) => Boolean(prev[idx])),
+        );
+        if (!isRunning) {
+          setRemainingSeconds(updatedTea.steeps[nextIndex] ?? 0);
+          setIsFinished(false);
+        }
       }
     },
-    [currentSteepIndex, isRunning],
+    [activeTea.id, currentSteepIndex, isRunning, switchToTea],
   );
 
-  const handleApplyPreset = useCallback((presetSteeps: [number, number, number, number, number]) => {
-    endTimestampRef.current = null;
-    setIsRunning(false);
-    setIsFinished(false);
-    setSteeps([...presetSteeps]);
-    setCompletedSteeps([false, false, false, false, false]);
-    setCurrentSteepIndex(0);
-    setRemainingSeconds(presetSteeps[0]);
-  }, []);
+  const handleCreateTea = useCallback(
+    (newTea: TeaProfile) => {
+      setTeas((prev) => [...prev, newTea]);
+      switchToTea(newTea);
+    },
+    [switchToTea],
+  );
+
+  const handleDeleteTea = useCallback(
+    (teaId: string) => {
+      setTeas((prev) => {
+        const next = prev.filter((t) => t.id !== teaId);
+        if (teaId === activeTea.id && next[0]) {
+          switchToTea(next[0]);
+        }
+        return next;
+      });
+    },
+    [activeTea.id, switchToTea],
+  );
+
+  const handleResetBuiltInTea = useCallback(
+    (teaId: string) => {
+      const original = BUILT_IN_TEAS.find((t) => t.id === teaId);
+      if (!original) return;
+      const restored: TeaProfile = {
+        ...original,
+        steeps: [...original.steeps],
+        recommendedExtended: original.recommendedExtended
+          ? [...original.recommendedExtended]
+          : undefined,
+      };
+      setTeas((prev) => prev.map((t) => (t.id === teaId ? restored : t)));
+      if (teaId === activeTea.id) {
+        switchToTea(restored);
+      }
+    },
+    [activeTea.id, switchToTea],
+  );
 
   const handleChangeVoice = useCallback(
     (nextVoice: GuoyueVoice) => {
@@ -271,7 +395,7 @@ export default function App() {
   }, [muted, volume, voice]);
 
   const handleDownloadStandaloneHtml = useCallback(() => {
-    const html = buildStandaloneGitHubHtml(steeps);
+    const html = buildStandaloneGitHubHtml(teas, activeTea.id);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -279,11 +403,11 @@ export default function App() {
     link.download = 'index.html';
     link.click();
     URL.revokeObjectURL(url);
-  }, [steeps]);
+  }, [teas, activeTea.id]);
 
-  // Keyboard shortcuts when viewing the timer tab
+  // Keyboard shortcuts when viewing the timer tab and modal is closed
   useEffect(() => {
-    if (activeTab !== 'timer') return;
+    if (activeTab !== 'timer' || modalOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -298,14 +422,17 @@ export default function App() {
         handleToggleRun();
       } else if (e.key === 'r' || e.key === 'R') {
         handleResetCurrent();
-      } else if (e.key >= '1' && e.key <= '5') {
-        handleSelectSteep(Number(e.key) - 1);
+      } else if (e.key >= '1' && e.key <= '9') {
+        const idx = Number(e.key) - 1;
+        if (idx < activeTea.steeps.length) {
+          handleSelectSteep(idx);
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, handleToggleRun, handleResetCurrent, handleSelectSteep]);
+  }, [activeTab, modalOpen, handleToggleRun, handleResetCurrent, handleSelectSteep, activeTea.steeps.length]);
 
   return (
     <div className="min-h-screen bg-[#111513] text-[#F2F5F3] flex flex-col">
@@ -375,11 +502,11 @@ export default function App() {
         <div className="mb-7 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F2F5F3] text-balance">
-              {activeTab === 'timer' ? '五泡功夫茶倒數器' : 'GitHub Pages 網頁部署'}
+              {activeTab === 'timer' ? '功夫茶倒數計時器' : 'GitHub Pages 網頁部署'}
             </h1>
             <p className="mt-1 text-sm text-[#92A399]">
               {activeTab === 'timer'
-                ? '純靜態網頁架構 · 0 至 150 秒各泡獨立微調 · 瀏覽器即時合成國樂提示音'
+                ? '專注品茗倒數 · 透過「管理茶種與秒數」可新增自訂茶種與第六泡以上系統建議秒數'
                 : '支援單檔 index.html 直接上傳，或透過 GitHub Actions 自動建置上線'}
             </p>
           </div>
@@ -392,8 +519,9 @@ export default function App() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
               <TeapotStage
+                teaName={activeTea.name}
+                steeps={activeTea.steeps}
                 currentSteepIndex={currentSteepIndex}
-                totalSeconds={steeps[currentSteepIndex]}
                 remainingSeconds={remainingSeconds}
                 isRunning={isRunning}
                 isFinished={isFinished}
@@ -407,7 +535,8 @@ export default function App() {
 
             <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
               <SteepControlPanel
-                steeps={steeps}
+                teas={teas}
+                activeTea={activeTea}
                 currentSteepIndex={currentSteepIndex}
                 isRunning={isRunning}
                 isFinished={isFinished}
@@ -415,9 +544,9 @@ export default function App() {
                 voice={voice}
                 muted={muted}
                 volume={volume}
+                onSelectTea={handleSelectTeaById}
                 onSelectSteep={handleSelectSteep}
-                onUpdateSteep={handleUpdateSteep}
-                onApplyPreset={handleApplyPreset}
+                onOpenTeaManager={handleOpenTeaManager}
                 onChangeVoice={handleChangeVoice}
                 onToggleMute={() => setMuted((m) => !m)}
                 onChangeVolume={handleChangeVolume}
@@ -432,10 +561,23 @@ export default function App() {
         )}
       </main>
 
+      {/* Tea Manager Popup Modal */}
+      <TeaManagerModal
+        isOpen={modalOpen}
+        initialMode={modalInitialMode}
+        teas={teas}
+        activeTeaId={activeTea.id}
+        onClose={() => setModalOpen(false)}
+        onSaveTea={handleSaveTea}
+        onCreateTea={handleCreateTea}
+        onDeleteTea={handleDeleteTea}
+        onResetBuiltInTea={handleResetBuiltInTea}
+      />
+
       {/* Quiet minimal footer */}
       <footer className="border-t border-white/[0.06] py-5">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 sm:px-8 text-xs text-[#798B80]">
-          <span>茶韻計時 · 五泡功夫茶倒數器</span>
+          <span>茶韻計時 · 功夫茶倒數計時器</span>
           <span>純前端靜態網頁 · 支援 GitHub Pages 直接運行</span>
         </div>
       </footer>

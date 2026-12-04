@@ -1,9 +1,14 @@
 import { Play, Pause, RotateCcw, SkipForward, RefreshCw } from 'lucide-react';
-import { formatSeconds, STEEP_LABELS, STEEP_SUBTITLES } from '../lib/teaPresets';
+import {
+  formatSeconds,
+  getSteepLabel,
+  getSteepSubtitle,
+} from '../lib/teaPresets';
 
 interface TeapotStageProps {
+  teaName: string;
+  steeps: number[];
   currentSteepIndex: number;
-  totalSeconds: number;
   remainingSeconds: number;
   isRunning: boolean;
   isFinished: boolean;
@@ -18,8 +23,9 @@ const RING_RADIUS = 122;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function TeapotStage({
+  teaName,
+  steeps,
   currentSteepIndex,
-  totalSeconds,
   remainingSeconds,
   isRunning,
   isFinished,
@@ -29,6 +35,10 @@ export function TeapotStage({
   onResetAll,
   onSelectSteep,
 }: TeapotStageProps) {
+  const totalSeconds = steeps[currentSteepIndex] ?? 0;
+  const steepCount = steeps.length;
+  const currentLabel = getSteepLabel(currentSteepIndex);
+
   const progressRatio =
     totalSeconds === 0
       ? isFinished
@@ -37,13 +47,14 @@ export function TeapotStage({
       : Math.min(1, Math.max(0, (totalSeconds - remainingSeconds) / totalSeconds));
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - progressRatio);
-  const isPausedMidway = !isRunning && !isFinished && remainingSeconds < totalSeconds && remainingSeconds > 0;
+  const isPausedMidway =
+    !isRunning && !isFinished && remainingSeconds < totalSeconds && remainingSeconds > 0;
 
   let statusText = '準備就緒 · 注水後開始倒數';
   let primaryLabel = '開始計時';
   if (isFinished) {
     statusText = '茶湯已成 · 請立即出湯';
-    primaryLabel = currentSteepIndex < 4 ? '前往下一泡' : '重回第一泡';
+    primaryLabel = currentSteepIndex < steepCount - 1 ? '前往下一泡' : '重回第一泡';
   } else if (isRunning) {
     statusText = '熱水浸潤 · 茶葉舒展沖泡中';
     primaryLabel = '暫停計時';
@@ -62,15 +73,15 @@ export function TeapotStage({
     >
       {/* Top unboxed steep progress indicator */}
       <div className="flex items-center justify-between gap-4 text-xs text-[#97A89E]">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-[#F2F5F3] text-sm">
-            {STEEP_LABELS[currentSteepIndex]}
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-semibold text-[#F2F5F3] text-sm truncate">
+            {teaName} · {currentLabel}
           </span>
-          <span aria-hidden="true">·</span>
-          <span>{STEEP_SUBTITLES[currentSteepIndex]}</span>
+          <span aria-hidden="true" className="hidden sm:inline shrink-0">·</span>
+          <span className="hidden sm:inline truncate">{getSteepSubtitle(currentSteepIndex)}</span>
         </div>
         <span className="tabular-nums shrink-0">
-          {completedSteeps.filter(Boolean).length} / 5 泡已完成
+          {completedSteeps.filter(Boolean).length} / {steepCount} 泡已完成
         </span>
       </div>
 
@@ -98,7 +109,7 @@ export function TeapotStage({
             viewBox="0 0 280 280"
             className="relative z-10 h-full w-full"
             role="img"
-            aria-label={`${STEEP_LABELS[currentSteepIndex]}倒數進度 ${Math.round(progressRatio * 100)}%`}
+            aria-label={`${teaName} ${currentLabel} 倒數進度 ${Math.round(progressRatio * 100)}%`}
           >
             <defs>
               <linearGradient id="teapotBodyGrad" x1="88" y1="112" x2="188" y2="196" gradientUnits="userSpaceOnUse">
@@ -165,7 +176,7 @@ export function TeapotStage({
               }}
             />
 
-            {/* Rising tea steam wisps (visible while running or just finished) */}
+            {/* Rising tea steam wisps */}
             <g
               className="transition-opacity duration-500"
               style={{ opacity: isRunning ? 1 : isFinished ? 0.5 : 0 }}
@@ -194,7 +205,6 @@ export function TeapotStage({
                 strokeWidth="2.1"
                 strokeLinecap="round"
               />
-              {/* Spout steam puff */}
               <path
                 className="steam-wisp-2"
                 d="M68 120 C62 108, 70 98, 64 86"
@@ -303,7 +313,7 @@ export function TeapotStage({
         </div>
       </div>
 
-      {/* Bottom ergonomic controls & 5-steep quick switcher */}
+      {/* Bottom ergonomic controls & dynamic steep quick switcher */}
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
@@ -340,27 +350,29 @@ export function TeapotStage({
             className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-transparent px-4 py-3 text-sm font-medium text-[#97A89E] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#F2F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>重設五泡</span>
+            <span>重設全部</span>
           </button>
         </div>
 
-        {/* 5-steep quick selector strip */}
+        {/* Dynamic steep quick selector strip */}
         <div
           role="tablist"
           aria-label="快速切換泡數"
-          className="grid grid-cols-5 gap-1.5 border-t border-white/[0.08] pt-4"
+          className="flex items-center gap-1.5 overflow-x-auto border-t border-white/[0.08] pt-4 pb-1"
         >
-          {STEEP_LABELS.map((label, idx) => {
+          {steeps.map((sec, idx) => {
             const isActive = idx === currentSteepIndex;
             const isDone = completedSteeps[idx];
+            const label = getSteepLabel(idx);
             return (
               <button
-                key={label}
+                key={`${label}-${idx}`}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectSteep(idx)}
-                className={`min-h-[44px] rounded-lg px-2 py-2 text-center text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
+                title={`${label} · ${sec} 秒`}
+                className={`min-h-[42px] shrink-0 rounded-lg px-3 py-2 text-center text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
                   isActive
                     ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/45'
                     : isDone

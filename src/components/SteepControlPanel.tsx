@@ -1,14 +1,15 @@
-import { Minus, Plus, Volume2, VolumeX, Music } from 'lucide-react';
+import { SlidersHorizontal, Volume2, VolumeX, Music, Check } from 'lucide-react';
 import {
-  MAX_STEEP_SECONDS,
-  MIN_STEEP_SECONDS,
-  STEEP_LABELS,
-  TEA_PRESETS,
+  formatSecondsReadable,
+  getSteepLabel,
+  getSteepSubtitle,
+  type TeaProfile,
 } from '../lib/teaPresets';
 import { GUOYUE_OPTIONS, type GuoyueVoice } from '../lib/guoyueAudio';
 
 interface SteepControlPanelProps {
-  steeps: [number, number, number, number, number];
+  teas: TeaProfile[];
+  activeTea: TeaProfile;
   currentSteepIndex: number;
   isRunning: boolean;
   isFinished: boolean;
@@ -16,9 +17,9 @@ interface SteepControlPanelProps {
   voice: GuoyueVoice;
   muted: boolean;
   volume: number;
+  onSelectTea: (teaId: string) => void;
   onSelectSteep: (index: number) => void;
-  onUpdateSteep: (index: number, seconds: number) => void;
-  onApplyPreset: (steeps: [number, number, number, number, number]) => void;
+  onOpenTeaManager: (mode: 'edit-current' | 'create-new') => void;
   onChangeVoice: (voice: GuoyueVoice) => void;
   onToggleMute: () => void;
   onChangeVolume: (volume: number) => void;
@@ -26,7 +27,8 @@ interface SteepControlPanelProps {
 }
 
 export function SteepControlPanel({
-  steeps,
+  teas,
+  activeTea,
   currentSteepIndex,
   isRunning,
   isFinished,
@@ -34,51 +36,59 @@ export function SteepControlPanel({
   voice,
   muted,
   volume,
+  onSelectTea,
   onSelectSteep,
-  onUpdateSteep,
-  onApplyPreset,
+  onOpenTeaManager,
   onChangeVoice,
   onToggleMute,
   onChangeVolume,
   onTestSound,
 }: SteepControlPanelProps) {
-  const matchedPreset = TEA_PRESETS.find((preset) =>
-    preset.steeps.every((val, idx) => val === steeps[idx]),
-  );
-
   return (
     <section
-      aria-label="五泡秒數與國樂音效設定"
+      aria-label="茶種選擇與泡數清單"
       className="flex flex-col justify-between rounded-2xl bg-[#171D1A] border border-white/[0.08] p-6 sm:p-8"
     >
       <div>
-        {/* Tea preset header & segmented selector */}
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-[#F2F5F3]">五泡秒數自訂</h2>
-          <span className="text-xs text-[#8E9F95] tabular-nums">
-            支援 {MIN_STEEP_SECONDS} – {MAX_STEEP_SECONDS} 秒 · 自動儲存
-          </span>
+        {/* Header with Tea Manager Modal trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-[#F2F5F3]">茶種與泡數節奏</h2>
+            <p className="mt-0.5 text-xs text-[#8E9F95] tabular-nums">
+              共 {activeTea.steeps.length} 泡 · 點選任一泡即可切換倒數
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenTeaManager('edit-current')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#4D9A72]/45 bg-[#203028] px-3.5 py-2 text-xs font-semibold text-[#D9EFE2] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[#293E33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#7BCAA0]" aria-hidden="true" />
+            <span>管理茶種與秒數</span>
+          </button>
         </div>
 
+        {/* Tea selector buttons (built-in + user custom teas) */}
         <div
           role="group"
-          aria-label="茶種預設時間"
+          aria-label="選擇茶種"
           className="mt-4 flex flex-wrap items-center gap-1.5"
         >
-          {TEA_PRESETS.map((preset) => {
-            const isSelected = matchedPreset?.id === preset.id;
+          {teas.map((tea) => {
+            const isSelected = tea.id === activeTea.id;
             return (
               <button
-                key={preset.id}
+                key={tea.id}
                 type="button"
-                onClick={() => onApplyPreset(preset.steeps)}
+                onClick={() => onSelectTea(tea.id)}
                 className={`min-h-[40px] rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
                   isSelected
                     ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/50'
                     : 'bg-[#1E2622] text-[#A2B3A9] border border-transparent hover:text-[#F2F5F3] hover:bg-[#25302A]'
                 }`}
               >
-                {preset.name}
+                {tea.name}
               </button>
             );
           })}
@@ -86,24 +96,33 @@ export function SteepControlPanel({
 
         {/* Unboxed tea metadata line */}
         <p className="mt-3 text-xs leading-relaxed text-[#92A399]">
-          {matchedPreset ? (
+          <span className="text-[#C8D8CE]">{activeTea.isBuiltIn ? '內建茶種' : '自訂茶種'}</span>
+          {activeTea.temp && (
             <>
-              <span className="text-[#C8D8CE]">{matchedPreset.temp}</span>
               <span aria-hidden="true" className="mx-1.5">·</span>
-              <span className="text-[#C8D8CE]">茶水比 {matchedPreset.ratio}</span>
-              <span aria-hidden="true" className="mx-1.5">·</span>
-              <span>{matchedPreset.note}</span>
+              <span className="text-[#C8D8CE]">{activeTea.temp}</span>
             </>
-          ) : (
-            <span>目前為自訂五泡配方 · 點擊上方茶種可快速套用建議秒數</span>
+          )}
+          {activeTea.ratio && (
+            <>
+              <span aria-hidden="true" className="mx-1.5">·</span>
+              <span className="text-[#C8D8CE]">茶水比 {activeTea.ratio}</span>
+            </>
+          )}
+          {activeTea.note && (
+            <>
+              <span aria-hidden="true" className="mx-1.5">·</span>
+              <span>{activeTea.note}</span>
+            </>
           )}
         </p>
 
-        {/* Five steep rows separated by hairline dividers */}
-        <div className="mt-5 divide-y divide-white/[0.08] border-t border-b border-white/[0.08]">
-          {steeps.map((seconds, idx) => {
+        {/* Clean read-only steep schedule list (NO seconds sliders or editors on main page) */}
+        <div className="mt-5 divide-y divide-white/[0.08] border-t border-b border-white/[0.08] max-h-[340px] overflow-y-auto pr-0.5">
+          {activeTea.steeps.map((seconds, idx) => {
             const isCurrent = idx === currentSteepIndex;
             const isDone = completedSteeps[idx];
+            const label = getSteepLabel(idx);
 
             let stateText = '待泡';
             if (isCurrent) {
@@ -115,100 +134,72 @@ export function SteepControlPanel({
             }
 
             return (
-              <div
-                key={STEEP_LABELS[idx]}
-                className={`group flex flex-col gap-3 py-3.5 px-2.5 -mx-2.5 rounded-xl transition-colors duration-150 sm:flex-row sm:items-center sm:gap-4 ${
-                  isCurrent ? 'bg-[#4D9A72]/[0.1]' : 'hover:bg-white/[0.025]'
+              <button
+                key={`${label}-${idx}`}
+                type="button"
+                onClick={() => onSelectSteep(idx)}
+                className={`flex w-full min-h-[54px] items-center justify-between gap-4 px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4D9A72] cursor-pointer ${
+                  isCurrent ? 'bg-[#4D9A72]/[0.12]' : 'hover:bg-white/[0.03]'
                 }`}
               >
-                {/* Steep selector button */}
-                <button
-                  type="button"
-                  onClick={() => onSelectSteep(idx)}
-                  className="flex min-h-[40px] min-w-[88px] flex-col items-start justify-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] rounded-md px-1 cursor-pointer shrink-0"
-                >
-                  <span
-                    className={`text-sm font-semibold whitespace-nowrap ${
-                      isCurrent ? 'text-[#F2F5F3]' : 'text-[#D4DFD8]'
-                    }`}
-                  >
-                    {STEEP_LABELS[idx]}
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-6 text-xs font-mono tabular-nums text-[#7C8E83] shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
                   </span>
+                  <div className="min-w-0">
+                    <div
+                      className={`text-sm font-semibold truncate ${
+                        isCurrent ? 'text-[#F2F5F3]' : 'text-[#D4DFD8]'
+                      }`}
+                    >
+                      {label}
+                    </div>
+                    <div className="text-xs text-[#7E9085] truncate">
+                      {getSteepSubtitle(idx)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 shrink-0">
                   <span
-                    className={`text-xs whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 text-xs whitespace-nowrap ${
                       isCurrent
                         ? isFinished
-                          ? 'text-[#E3B06B]'
-                          : 'text-[#7BCAA0]'
+                          ? 'text-[#E3B06B] font-medium'
+                          : 'text-[#7BCAA0] font-medium'
                         : isDone
                           ? 'text-[#77AF90]'
                           : 'text-[#7C8E83]'
                     }`}
                   >
-                    {stateText}
+                    {isDone && !isCurrent && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span>{stateText}</span>
                   </span>
-                </button>
 
-                {/* Range slider (0-150s) */}
-                <div className="flex flex-1 items-center gap-2.5">
-                  <input
-                    type="range"
-                    min={MIN_STEEP_SECONDS}
-                    max={MAX_STEEP_SECONDS}
-                    step={1}
-                    value={seconds}
-                    aria-label={`${STEEP_LABELS[idx]}倒數秒數滑桿`}
-                    onChange={(e) => onUpdateSteep(idx, Number(e.target.value))}
-                    className="tea-slider w-full cursor-pointer"
-                  />
+                  <span className="min-w-[72px] text-right font-mono text-sm font-semibold tabular-nums text-[#F2F5F3]">
+                    {formatSecondsReadable(seconds)}
+                  </span>
                 </div>
-
-                {/* Fine-tune -5 / input / +5 */}
-                <div className="flex items-center justify-end gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    aria-label={`${STEEP_LABELS[idx]}減少 5 秒`}
-                    onClick={() => onUpdateSteep(idx, seconds - 5)}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[#1E2622] text-[#B9C8BF] transition-colors hover:bg-[#27332D] hover:text-[#F2F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
-                  >
-                    <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-
-                  <div className="relative flex items-center">
-                    <input
-                      type="number"
-                      min={MIN_STEEP_SECONDS}
-                      max={MAX_STEEP_SECONDS}
-                      value={seconds}
-                      aria-label={`${STEEP_LABELS[idx]}秒數輸入`}
-                      onChange={(e) => {
-                        const parsed = parseInt(e.target.value, 10);
-                        onUpdateSteep(idx, Number.isNaN(parsed) ? 0 : parsed);
-                      }}
-                      className="h-10 w-[64px] rounded-lg border border-white/[0.1] bg-[#111513] px-2 pr-6 text-right font-mono text-sm font-medium tabular-nums text-[#F2F5F3] focus:border-[#4D9A72] focus:outline-none"
-                    />
-                    <span className="pointer-events-none absolute right-2 text-xs text-[#7E9085]">
-                      秒
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label={`${STEEP_LABELS[idx]}增加 5 秒`}
-                    onClick={() => onUpdateSteep(idx, seconds + 5)}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[#1E2622] text-[#B9C8BF] transition-colors hover:bg-[#27332D] hover:text-[#F2F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+              </button>
             );
           })}
+        </div>
+
+        {/* Quiet shortcut row to open modal for adding 6th+ steep or custom tea */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#899B91]">
+          <span>需要新增自訂茶種或擴充第六泡以上設定？</span>
+          <button
+            type="button"
+            onClick={() => onOpenTeaManager('create-new')}
+            className="font-medium text-[#7BCAA0] hover:text-[#98DAB6] hover:underline whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] rounded px-1 py-0.5 cursor-pointer"
+          >
+            + 新增自訂茶種
+          </button>
         </div>
       </div>
 
       {/* Guoyue traditional Chinese sound controls */}
-      <div className="mt-6 pt-1">
+      <div className="mt-6 border-t border-white/[0.08] pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#F2F5F3]">
             <Music className="h-4 w-4 text-[#6BC094]" aria-hidden="true" />

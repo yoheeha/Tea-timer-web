@@ -1,12 +1,13 @@
-import { TEA_PRESETS } from './teaPresets';
+import { BUILT_IN_TEAS, type TeaProfile } from './teaPresets';
 
 /**
  * Builds a 100% self-contained single-file HTML version of 茶韻計時 · 泡茶倒數器
- * with zero external JS/CSS build dependencies, ready to upload directly to GitHub Pages.
+ * matching the clean main timer view + popup Tea Manager Modal (custom teas & built-in 6th+ steeps).
  */
-export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number, number, number]): string {
-  const presetsJson = JSON.stringify(TEA_PRESETS);
-  const initialSteepsJson = JSON.stringify(initialSteeps);
+export function buildStandaloneGitHubHtml(teas: TeaProfile[], activeTeaId: string): string {
+  const teasJson = JSON.stringify(teas);
+  const builtInsJson = JSON.stringify(BUILT_IN_TEAS);
+  const activeIdJson = JSON.stringify(activeTeaId);
 
   return `<!doctype html>
 <html lang="zh-Hant">
@@ -14,7 +15,7 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>茶韻計時 · 泡茶倒數器</title>
-  <meta name="description" content="五泡功夫茶倒數計時器，支援0至150秒各泡自訂、茶壺蒸氣與發光光暈動畫、國樂提示音。" />
+  <meta name="description" content="功夫茶倒數計時器，支援自訂茶種與第六泡以上系統建議秒數、茶壺蒸氣與發光光暈動畫、國樂提示音。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23111513'/%3E%3Ccircle cx='32' cy='35' r='16' fill='%234D9A72'/%3E%3Ccircle cx='32' cy='18' r='3' fill='%23D9EFE2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,6 +24,7 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
     :root {
       --bg: #111513;
       --surface: #171D1A;
+      --surface-dark: #131816;
       --surface-elev: #1E2722;
       --border: rgba(242, 245, 243, 0.09);
       --text: #F2F5F3;
@@ -48,14 +50,15 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
     .brand { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.03em; }
     .meta { font-size: 0.82rem; color: var(--muted); }
     .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
-    @media (min-width: 960px) { .grid { grid-template-columns: 1.05fr 1fr; align-items: stretch; } }
+    @media (min-width: 960px) { .grid { grid-template-columns: 1fr 1fr; align-items: stretch; } }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 28px;
+      display: flex; flex-direction: column; justify-content: space-between;
     }
-    .stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+    .stage { align-items: center; text-align: center; }
     .pot-wrap { position: relative; width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; margin: 8px 0 12px; }
     .aura {
       position: absolute; inset: 22px; border-radius: 50%;
@@ -95,7 +98,7 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
     button {
       font: inherit; border: none; border-radius: 12px; cursor: pointer;
-      min-height: 46px; padding: 0 20px; font-size: 0.92rem; font-weight: 600;
+      min-height: 44px; padding: 0 18px; font-size: 0.9rem; font-weight: 600;
       transition: transform 0.14s ease, background-color 0.16s ease;
     }
     button:active { transform: scale(0.98); }
@@ -103,39 +106,90 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
     .btn-primary:hover { background: var(--jade-bright); }
     .btn-secondary { background: var(--surface-elev); color: var(--text); border: 1px solid var(--border); }
     .btn-secondary:hover { background: #26322C; }
-    .section-title { font-size: 1rem; font-weight: 600; margin-bottom: 12px; }
-    .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .btn-manage { min-height: 38px; padding: 0 14px; font-size: 0.82rem; background: #203028; color: #D9EFE2; border: 1px solid rgba(77,154,114,0.45); }
+    .btn-manage:hover { background: #293E33; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .section-title { font-size: 1rem; font-weight: 600; }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .preset-btn {
-      min-height: 36px; padding: 0 12px; font-size: 0.82rem; font-weight: 500;
+      min-height: 38px; padding: 0 13px; font-size: 0.82rem; font-weight: 500;
       background: var(--surface-elev); color: var(--muted); border: 1px solid transparent; border-radius: 9px;
     }
     .preset-btn.active { background: rgba(77,154,114,0.18); color: var(--text); border-color: rgba(77,154,114,0.45); }
-    .preset-note { font-size: 0.82rem; color: var(--muted); margin-bottom: 18px; }
-    .steep-list { border-top: 1px solid var(--border); }
+    .preset-note { font-size: 0.8rem; color: var(--muted); margin-bottom: 16px; }
+    .steep-list { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); max-height: 330px; overflow-y: auto; }
     .steep-row {
-      display: grid; grid-template-columns: 74px 1fr 94px; align-items: center; gap: 12px;
-      padding: 13px 10px; border-bottom: 1px solid var(--border); border-radius: 10px; cursor: pointer;
-      transition: background-color 0.15s ease;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      width: 100%; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border);
+      padding: 12px 10px; text-align: left; color: var(--text); min-height: 50px;
     }
-    .steep-row.active { background: rgba(77,154,114,0.12); }
+    .steep-row:last-child { border-bottom: none; }
+    .steep-row:hover { background: rgba(255,255,255,0.03); }
+    .steep-row.active { background: rgba(77,154,114,0.13); }
+    .steep-left { display: flex; align-items: center; gap: 12px; }
+    .steep-idx { font-family: monospace; font-size: 0.78rem; color: #7C8E83; width: 22px; }
     .steep-name { font-size: 0.92rem; font-weight: 600; }
-    .steep-state { font-size: 0.74rem; color: var(--muted); }
+    .steep-right { display: flex; align-items: center; gap: 16px; }
+    .steep-state { font-size: 0.78rem; color: var(--muted); }
     .steep-row.active .steep-state { color: var(--jade-bright); }
-    input[type="range"] { width: 100%; accent-color: var(--jade); cursor: pointer; }
-    .sec-box { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-variant-numeric: tabular-nums; font-size: 0.88rem; }
-    .sec-input {
-      width: 56px; text-align: right; background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px; padding: 5px 7px; font: inherit; font-variant-numeric: tabular-nums;
-    }
+    .steep-sec { font-family: monospace; font-variant-numeric: tabular-nums; font-size: 0.9rem; font-weight: 600; min-width: 68px; text-align: right; }
     .sound-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
     .voice-group { display: flex; gap: 6px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 840px; max-height: 90vh; background: var(--surface); border: 1px solid rgba(242,245,243,0.12);
+      border-radius: 20px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+    .modal-body { display: grid; grid-template-columns: 1fr; flex: 1; overflow: hidden; }
+    @media (min-width: 720px) { .modal-body { grid-template-columns: 230px 1fr; } }
+    .modal-side { background: var(--surface-dark); border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+    .modal-main { padding: 20px 22px; overflow-y: auto; }
+    .side-btn {
+      width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px; background: transparent;
+      color: #B9C8BF; display: flex; justify-content: space-between; align-items: center; font-size: 0.86rem; font-weight: 500; margin-bottom: 4px;
+    }
+    .side-btn:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .side-btn.active { background: rgba(77,154,114,0.2); color: var(--text); border: 1px solid rgba(77,154,114,0.45); }
+    .side-label { font-size: 0.74rem; color: #7C8E83; margin: 14px 4px 6px; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .field-full { grid-column: 1 / -1; }
+    .field label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 5px; }
+    .field input {
+      width: 100%; height: 40px; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0 12px; font: inherit; font-size: 0.88rem;
+    }
+    .guidance {
+      font-size: 0.78rem; color: #C5DDD0; background: #1B2721; border: 1px solid rgba(77,154,114,0.3);
+      border-radius: 12px; padding: 10px 12px; margin: 10px 0 16px;
+    }
+    .edit-row {
+      display: grid; grid-template-columns: 92px 1fr 78px 34px; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .edit-row input[type="range"] { width: 100%; accent-color: var(--jade); }
+    .edit-row input[type="number"] {
+      width: 72px; height: 36px; text-align: right; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; font: inherit; font-variant-numeric: tabular-nums;
+    }
+    .add-steep-btn {
+      width: 100%; margin-top: 12px; min-height: 42px; background: rgba(27,39,33,0.7); color: #D4ECDF;
+      border: 1px dashed rgba(77,154,114,0.48); font-size: 0.82rem;
+    }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--surface-dark); }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div class="brand">茶韻計時</div>
-      <div class="meta">五泡功夫茶倒數器 · 0–150 秒自訂 · 國樂提示音</div>
+      <div class="meta">功夫茶倒數器 · 自訂茶種與第六泡以上建議秒數 · 國樂提示音</div>
     </header>
 
     <div class="grid">
@@ -162,7 +216,7 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
         </div>
 
         <div>
-          <div class="steep-info" id="steepInfo">第一泡 / 共五泡 · 設定 50 秒</div>
+          <div class="steep-info" id="steepInfo"></div>
           <div class="countdown" id="countdownText">00:50</div>
           <div class="status-text" id="statusText">準備就緒，注水後點擊開始</div>
         </div>
@@ -170,48 +224,93 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
         <div class="btn-row">
           <button class="btn-primary" id="primaryBtn">開始計時</button>
           <button class="btn-secondary" id="resetOneBtn">重設本泡</button>
-          <button class="btn-secondary" id="resetAllBtn">重設五泡</button>
+          <button class="btn-secondary" id="resetAllBtn">重設全部</button>
         </div>
       </section>
 
       <section class="panel">
-        <div class="section-title">茶種預設與五泡自訂（0 – 150 秒）</div>
-        <div class="preset-bar" id="presetBar"></div>
-        <div class="preset-note" id="presetNote"></div>
-        <div class="steep-list" id="steepList"></div>
+        <div>
+          <div class="panel-head">
+            <div class="section-title">茶種與泡數節奏</div>
+            <button class="btn-manage" id="openModalBtn" type="button">管理茶種與秒數</button>
+          </div>
+          <div class="preset-bar" id="presetBar"></div>
+          <div class="preset-note" id="presetNote"></div>
+          <div class="steep-list" id="steepList"></div>
+        </div>
 
         <div class="sound-bar">
           <div class="voice-group" id="voiceGroup">
-            <button class="preset-btn active" data-voice="guzheng">古箏五聲</button>
-            <button class="preset-btn" data-voice="bianzhong">編鐘雅韻</button>
-            <button class="preset-btn" data-voice="dizi">竹笛清音</button>
+            <button class="preset-btn active" type="button" data-voice="guzheng">古箏五聲</button>
+            <button class="preset-btn" type="button" data-voice="bianzhong">編鐘雅韻</button>
+            <button class="preset-btn" type="button" data-voice="dizi">竹笛清音</button>
           </div>
-          <button class="btn-secondary" id="testSoundBtn" style="min-height:38px;padding:0 14px;font-size:0.84rem;">試聽國樂音</button>
+          <button class="btn-secondary" type="button" id="testSoundBtn" style="min-height:38px;padding:0 14px;font-size:0.84rem;">試聽國樂音</button>
         </div>
       </section>
     </div>
   </div>
 
+  <!-- Tea Manager Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="茶種與秒數管理">
+      <div class="modal-head">
+        <div>
+          <div class="section-title">茶種與各泡秒數管理</div>
+          <div class="meta">可新增自訂茶種，或為內建茶種新增第六泡以後的系統建議秒數</div>
+        </div>
+        <button class="btn-secondary" id="closeModalBtn" type="button" style="min-height:38px;padding:0 12px;">關閉</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-side" id="modalSide"></div>
+        <div class="modal-main" id="modalMain"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" id="modalCancelBtn" type="button" style="min-height:40px;">取消</button>
+        <button class="btn-primary" id="modalSaveBtn" type="button" style="min-height:40px;">儲存並套用</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const PRESETS = ${presetsJson};
-    const STEEP_NAMES = ['第一泡', '第二泡', '第三泡', '第四泡', '第五泡'];
-    const STORAGE_KEY = 'gongfu_tea_timer_standalone_v1';
+    const BUILT_INS = ${builtInsJson};
+    const CN = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+    const STORAGE_KEY = 'gongfu_tea_timer_profiles_standalone_v3';
     const CIRCUMFERENCE = 2 * Math.PI * 118;
 
-    let steeps = ${initialSteepsJson};
+    function steepLabel(i) { return i < CN.length ? '第' + CN[i] + '泡' : '第 ' + (i + 1) + ' 泡'; }
+    function clamp(n) { return Math.max(0, Math.min(300, Math.round(Number(n) || 0))); }
+    function fmt(sec) { const s = Math.max(0, Math.round(sec)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }
+    function fmtReadable(sec) { const s = Math.max(0, Math.round(sec)); if (s < 60) return s + ' 秒'; const m = Math.floor(s/60), r = s%60; return r === 0 ? m + ' 分' : m + ' 分 ' + r + ' 秒'; }
+    function recommendedNext(tea, nextIdx) {
+      if (tea.isBuiltIn && Array.isArray(tea.recommendedExtended) && nextIdx >= 5) {
+        const ei = nextIdx - 5;
+        if (ei < tea.recommendedExtended.length) return tea.recommendedExtended[ei];
+        return clamp((tea.steeps[tea.steeps.length - 1] || 180) + 30);
+      }
+      return clamp((tea.steeps[tea.steeps.length - 1] || 45) + 15);
+    }
+
+    let teas = ${teasJson};
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length === 5) steeps = saved.map(n => Math.max(0, Math.min(150, Number(n) || 0)));
+      if (Array.isArray(saved) && saved.length > 0) teas = saved;
     } catch {}
 
+    let activeTeaId = ${activeIdJson};
+    if (!teas.some((t) => t.id === activeTeaId)) activeTeaId = teas[0].id;
     let currentIdx = 0;
-    let remaining = steeps[0];
+    let remaining = (teas.find((t) => t.id === activeTeaId) || teas[0]).steeps[0] || 0;
     let running = false;
     let finished = false;
-    let completed = [false, false, false, false, false];
+    let completed = (teas.find((t) => t.id === activeTeaId) || teas[0]).steeps.map(() => false);
     let voice = 'guzheng';
     let timerId = null;
     let audioCtx = null;
+
+    // Modal draft state
+    let modalDraft = null;
+    let modalIsCreating = false;
 
     const potWrap = document.getElementById('potWrap');
     const progressRing = document.getElementById('progressRing');
@@ -222,15 +321,13 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
     const presetBar = document.getElementById('presetBar');
     const presetNote = document.getElementById('presetNote');
     const steepList = document.getElementById('steepList');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalSide = document.getElementById('modalSide');
+    const modalMain = document.getElementById('modalMain');
 
-    function fmt(sec) {
-      const s = Math.max(0, Math.round(sec));
-      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-    }
-
-    function saveSteeps() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(steeps)); } catch {}
-    }
+    function getActiveTea() { return teas.find((t) => t.id === activeTeaId) || teas[0]; }
+    function saveTeas() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(teas)); } catch {} }
+    function stopInterval() { if (timerId) { clearInterval(timerId); timerId = null; } running = false; }
 
     function playGuoyue(v) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -259,24 +356,20 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
       });
     }
 
-    function stopInterval() {
-      if (timerId) { clearInterval(timerId); timerId = null; }
-      running = false;
-    }
-
     function renderStage() {
-      const total = steeps[currentIdx];
-      const elapsedRatio = total === 0 ? (finished ? 1 : 0) : Math.min(1, Math.max(0, (total - remaining) / total));
+      const tea = getActiveTea();
+      const total = tea.steeps[currentIdx] || 0;
+      const ratio = total === 0 ? (finished ? 1 : 0) : Math.min(1, Math.max(0, (total - remaining) / total));
       progressRing.style.strokeDasharray = String(CIRCUMFERENCE);
-      progressRing.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - elapsedRatio));
+      progressRing.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - ratio));
       progressRing.style.stroke = finished ? '#D49B54' : '#4D9A72';
       potWrap.className = 'pot-wrap' + (running ? ' running' : '') + (finished ? ' finished' : '');
-      steepInfo.textContent = STEEP_NAMES[currentIdx] + ' / 共五泡 · 設定 ' + total + ' 秒';
+      steepInfo.textContent = tea.name + ' · ' + steepLabel(currentIdx) + ' / 共 ' + tea.steeps.length + ' 泡 · 設定 ' + total + ' 秒';
       countdownText.textContent = fmt(remaining);
       statusText.className = 'status-text' + (finished ? ' finished' : '');
       if (finished) {
         statusText.textContent = '茶湯已成，請立即出湯';
-        primaryBtn.textContent = currentIdx < 4 ? '前往下一泡' : '重回第一泡';
+        primaryBtn.textContent = currentIdx < tea.steeps.length - 1 ? '前往下一泡' : '重回第一泡';
       } else if (running) {
         statusText.textContent = '茶葉舒展沖泡中…';
         primaryBtn.textContent = '暫停計時';
@@ -289,68 +382,191 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
       }
     }
 
-    function renderSteeps() {
-      steepList.innerHTML = '';
-      steeps.forEach((sec, idx) => {
-        const row = document.createElement('div');
-        row.className = 'steep-row' + (idx === currentIdx ? ' active' : '');
-        const stateLabel = idx === currentIdx ? (running ? '沖泡中' : finished ? '已出湯' : '目前選取') : (completed[idx] ? '已完成' : sec === 0 ? '略過' : '待泡');
-        row.innerHTML =
-          '<div><div class="steep-name">' + STEEP_NAMES[idx] + '</div><div class="steep-state">' + stateLabel + '</div></div>' +
-          '<input type="range" min="0" max="150" value="' + sec + '" aria-label="' + STEEP_NAMES[idx] + '秒數" />' +
-          '<div class="sec-box"><input class="sec-input" type="number" min="0" max="150" value="' + sec + '" /><span>秒</span></div>';
-        row.addEventListener('click', (e) => {
-          if (e.target.tagName === 'INPUT') return;
-          selectSteep(idx);
+    function renderRightPanel() {
+      const tea = getActiveTea();
+      presetBar.innerHTML = '';
+      teas.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn' + (item.id === tea.id ? ' active' : '');
+        btn.textContent = item.name;
+        btn.addEventListener('click', () => {
+          stopInterval();
+          activeTeaId = item.id;
+          currentIdx = 0;
+          remaining = item.steeps[0] || 0;
+          finished = false;
+          completed = item.steeps.map(() => false);
+          renderRightPanel();
+          renderStage();
         });
-        const range = row.querySelector('input[type="range"]');
-        const num = row.querySelector('input[type="number"]');
-        const updateVal = (val) => {
-          const clamped = Math.max(0, Math.min(150, parseInt(val, 10) || 0));
-          steeps[idx] = clamped;
-          range.value = String(clamped);
-          num.value = String(clamped);
-          saveSteeps();
-          if (idx === currentIdx && !running) { remaining = clamped; finished = false; renderStage(); }
-          renderPresets();
-        };
-        range.addEventListener('input', (e) => updateVal(e.target.value));
-        num.addEventListener('change', (e) => updateVal(e.target.value));
+        presetBar.appendChild(btn);
+      });
+      presetNote.textContent = [tea.isBuiltIn ? '內建茶種' : '自訂茶種', tea.temp, tea.ratio ? '茶水比 ' + tea.ratio : '', tea.note].filter(Boolean).join(' · ');
+
+      steepList.innerHTML = '';
+      tea.steeps.forEach((sec, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'steep-row' + (idx === currentIdx ? ' active' : '');
+        const stateText = idx === currentIdx ? (running ? '沖泡中' : finished ? '已出湯' : '目前選取') : (completed[idx] ? '已完成' : sec === 0 ? '略過' : '待泡');
+        row.innerHTML =
+          '<span class="steep-left"><span class="steep-idx">' + String(idx + 1).padStart(2, '0') + '</span><span class="steep-name">' + steepLabel(idx) + '</span></span>' +
+          '<span class="steep-right"><span class="steep-state">' + stateText + '</span><span class="steep-sec">' + fmtReadable(sec) + '</span></span>';
+        row.addEventListener('click', () => {
+          stopInterval();
+          currentIdx = idx;
+          remaining = sec;
+          finished = false;
+          renderRightPanel();
+          renderStage();
+        });
         steepList.appendChild(row);
       });
     }
 
-    function renderPresets() {
-      presetBar.innerHTML = '';
-      let matched = null;
-      PRESETS.forEach((p) => {
-        const isMatch = p.steeps.every((v, i) => v === steeps[i]);
-        if (isMatch) matched = p;
-        const btn = document.createElement('button');
-        btn.className = 'preset-btn' + (isMatch ? ' active' : '');
-        btn.textContent = p.name;
-        btn.addEventListener('click', () => {
-          steeps = [...p.steeps];
-          completed = [false, false, false, false, false];
-          saveSteeps();
-          selectSteep(0);
-        });
-        presetBar.appendChild(btn);
+    function renderModal() {
+      modalSide.innerHTML = '';
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'btn-manage';
+      addBtn.style.width = '100%';
+      addBtn.textContent = '+ 新增自訂茶種';
+      addBtn.addEventListener('click', () => {
+        modalIsCreating = true;
+        modalDraft = { id: 'custom-' + Date.now(), name: '', isBuiltIn: false, temp: '95°C', ratio: '1 : 18', note: '', steeps: [45, 35, 45, 60, 80] };
+        renderModal();
       });
-      presetNote.textContent = matched
-        ? matched.temp + ' · 茶水比 ' + matched.ratio + ' · ' + matched.note
-        : '自訂五泡秒數 · 已自動儲存於瀏覽器';
+      modalSide.appendChild(addBtn);
+
+      const renderGroup = (title, list) => {
+        const lbl = document.createElement('div');
+        lbl.className = 'side-label';
+        lbl.textContent = title;
+        modalSide.appendChild(lbl);
+        list.forEach((t) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'side-btn' + (!modalIsCreating && modalDraft && modalDraft.id === t.id ? ' active' : '');
+          b.innerHTML = '<span>' + t.name + '</span><span style="font-family:monospace;font-size:0.75rem;opacity:0.75;">' + t.steeps.length + ' 泡</span>';
+          b.addEventListener('click', () => {
+            modalIsCreating = false;
+            modalDraft = JSON.parse(JSON.stringify(t));
+            renderModal();
+          });
+          modalSide.appendChild(b);
+        });
+      };
+      renderGroup('內建茶種', teas.filter((t) => t.isBuiltIn));
+      renderGroup('自訂茶種', teas.filter((t) => !t.isBuiltIn));
+
+      modalMain.innerHTML = '';
+      if (modalDraft.isBuiltIn) {
+        const top = document.createElement('div');
+        top.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><strong style="font-size:1.05rem;">' + modalDraft.name + '</strong><button id="resetBuiltInBtn" class="btn-secondary" type="button" style="min-height:34px;padding:0 12px;font-size:0.78rem;">還原五泡預設</button></div>';
+        modalMain.appendChild(top);
+        top.querySelector('#resetBuiltInBtn').addEventListener('click', () => {
+          const orig = BUILT_INS.find((b) => b.id === modalDraft.id);
+          if (orig) { modalDraft = JSON.parse(JSON.stringify(orig)); renderModal(); }
+        });
+        if (modalDraft.extendedGuidance) {
+          const g = document.createElement('div');
+          g.className = 'guidance';
+          g.textContent = modalDraft.extendedGuidance;
+          modalMain.appendChild(g);
+        }
+      } else {
+        const fields = document.createElement('div');
+        fields.className = 'field-grid';
+        fields.innerHTML =
+          '<div class="field field-full"><label>茶種名稱（必填）</label><input id="dName" maxlength="20" placeholder="例如：日月潭紅玉" value="' + (modalDraft.name || '').replace(/"/g, '&quot;') + '" /></div>' +
+          '<div class="field"><label>建議水溫</label><input id="dTemp" value="' + (modalDraft.temp || '').replace(/"/g, '&quot;') + '" /></div>' +
+          '<div class="field"><label>茶水比</label><input id="dRatio" value="' + (modalDraft.ratio || '').replace(/"/g, '&quot;') + '" /></div>';
+        modalMain.appendChild(fields);
+        fields.querySelector('#dName').addEventListener('input', (e) => { modalDraft.name = e.target.value; });
+        fields.querySelector('#dTemp').addEventListener('input', (e) => { modalDraft.temp = e.target.value; });
+        fields.querySelector('#dRatio').addEventListener('input', (e) => { modalDraft.ratio = e.target.value; });
+      }
+
+      modalDraft.steeps.forEach((sec, idx) => {
+        const row = document.createElement('div');
+        row.className = 'edit-row';
+        const canDel = modalDraft.isBuiltIn ? idx >= 5 : modalDraft.steeps.length > 1;
+        row.innerHTML =
+          '<div><div style="font-size:0.86rem;font-weight:600;">' + steepLabel(idx) + '</div><div style="font-size:0.72rem;color:#7E9085;">' + fmtReadable(sec) + '</div></div>' +
+          '<input type="range" min="0" max="300" step="5" value="' + sec + '" />' +
+          '<input type="number" min="0" max="300" value="' + sec + '" />' +
+          '<button type="button" style="min-height:34px;padding:0;background:transparent;color:#8EA096;"' + (canDel ? '' : ' disabled') + '>×</button>';
+        const r = row.querySelector('input[type="range"]');
+        const n = row.querySelector('input[type="number"]');
+        const update = (v) => {
+          const c = clamp(v);
+          modalDraft.steeps[idx] = c;
+          r.value = String(c);
+          n.value = String(c);
+          row.querySelector('div div:last-child').textContent = fmtReadable(c);
+        };
+        r.addEventListener('input', (e) => update(e.target.value));
+        n.addEventListener('change', (e) => update(e.target.value));
+        row.querySelector('button').addEventListener('click', () => {
+          if (!canDel) return;
+          modalDraft.steeps.splice(idx, 1);
+          renderModal();
+        });
+        modalMain.appendChild(row);
+      });
+
+      if (modalDraft.steeps.length < 12) {
+        const nextIdx = modalDraft.steeps.length;
+        const rec = recommendedNext(modalDraft, nextIdx);
+        const addSteepBtn = document.createElement('button');
+        addSteepBtn.type = 'button';
+        addSteepBtn.className = 'add-steep-btn';
+        addSteepBtn.textContent = modalDraft.isBuiltIn && nextIdx >= 5
+          ? '+ 新增' + steepLabel(nextIdx) + '（系統建議 ' + rec + ' 秒）'
+          : '+ 新增' + steepLabel(nextIdx) + '（預設 ' + rec + ' 秒）';
+        addSteepBtn.addEventListener('click', () => {
+          modalDraft.steeps.push(rec);
+          renderModal();
+        });
+        modalMain.appendChild(addSteepBtn);
+      }
     }
 
-    function selectSteep(idx) {
-      stopInterval();
-      currentIdx = idx;
-      remaining = steeps[idx];
-      finished = false;
-      renderPresets();
-      renderSteeps();
-      renderStage();
+    function openModal() {
+      modalIsCreating = false;
+      modalDraft = JSON.parse(JSON.stringify(getActiveTea()));
+      modalBackdrop.classList.add('open');
+      renderModal();
     }
+    function closeModal() { modalBackdrop.classList.remove('open'); }
+
+    document.getElementById('openModalBtn').addEventListener('click', openModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+    document.getElementById('modalSaveBtn').addEventListener('click', () => {
+      if (!modalDraft) return;
+      const trimmed = (modalDraft.name || '').trim();
+      if (!trimmed) { return; }
+      modalDraft.name = trimmed.slice(0, 20);
+      if (modalIsCreating) {
+        teas.push(modalDraft);
+      } else {
+        teas = teas.map((t) => (t.id === modalDraft.id ? modalDraft : t));
+      }
+      saveTeas();
+      stopInterval();
+      activeTeaId = modalDraft.id;
+      currentIdx = 0;
+      remaining = modalDraft.steeps[0] || 0;
+      finished = false;
+      completed = modalDraft.steeps.map(() => false);
+      closeModal();
+      renderRightPanel();
+      renderStage();
+    });
 
     function finishSteep() {
       stopInterval();
@@ -358,22 +574,24 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
       finished = true;
       completed[currentIdx] = true;
       playGuoyue(voice);
-      renderSteeps();
+      renderRightPanel();
       renderStage();
     }
 
     primaryBtn.addEventListener('click', () => {
+      const tea = getActiveTea();
       if (finished) {
-        selectSteep((currentIdx + 1) % 5);
+        currentIdx = (currentIdx + 1) % tea.steeps.length;
+        remaining = tea.steeps[currentIdx] || 0;
+        finished = false;
+        renderRightPanel();
+        renderStage();
         return;
       }
-      if (steeps[currentIdx] === 0) {
-        finishSteep();
-        return;
-      }
+      if ((tea.steeps[currentIdx] || 0) === 0) { finishSteep(); return; }
       if (running) {
         stopInterval();
-        renderSteeps();
+        renderRightPanel();
         renderStage();
       } else {
         running = true;
@@ -387,15 +605,27 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
             if (remaining <= 0) { finishSteep(); } else { renderStage(); }
           }
         }, 120);
-        renderSteeps();
+        renderRightPanel();
         renderStage();
       }
     });
 
-    document.getElementById('resetOneBtn').addEventListener('click', () => selectSteep(currentIdx));
+    document.getElementById('resetOneBtn').addEventListener('click', () => {
+      stopInterval();
+      remaining = getActiveTea().steeps[currentIdx] || 0;
+      finished = false;
+      renderRightPanel();
+      renderStage();
+    });
     document.getElementById('resetAllBtn').addEventListener('click', () => {
-      completed = [false, false, false, false, false];
-      selectSteep(0);
+      stopInterval();
+      const tea = getActiveTea();
+      completed = tea.steeps.map(() => false);
+      currentIdx = 0;
+      remaining = tea.steeps[0] || 0;
+      finished = false;
+      renderRightPanel();
+      renderStage();
     });
     document.getElementById('testSoundBtn').addEventListener('click', () => playGuoyue(voice));
     document.querySelectorAll('#voiceGroup button').forEach((btn) => {
@@ -406,8 +636,7 @@ export function buildStandaloneGitHubHtml(initialSteeps: [number, number, number
       });
     });
 
-    renderPresets();
-    renderSteeps();
+    renderRightPanel();
     renderStage();
   </script>
 </body>
