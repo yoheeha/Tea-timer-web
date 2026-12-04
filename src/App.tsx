@@ -12,7 +12,6 @@ import {
   type AppTheme,
   type SavedAudioConfig,
 } from './components/TeaManagerModal';
-import { GitHubDeployPanel } from './components/GitHubDeployPanel';
 import {
   BUILT_IN_TEAS,
   clampSeconds,
@@ -26,8 +25,6 @@ import {
   type GuoyueVoice,
 } from './lib/guoyueAudio';
 import { buildStandaloneGitHubHtml } from './lib/standaloneHtml';
-
-type ActiveTab = 'timer' | 'github';
 
 const STORAGE_KEY_TEAS = 'tea_timer_profiles_v3';
 const STORAGE_KEY_ACTIVE_TEA = 'tea_timer_active_tea_v3';
@@ -138,7 +135,6 @@ function loadSavedTheme(): AppTheme {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('timer');
   const [teas, setTeas] = useState<TeaProfile[]>(loadSavedTeas);
   const [activeTeaId, setActiveTeaId] = useState<string>(() => loadSavedActiveTeaId(loadSavedTeas()));
 
@@ -440,9 +436,9 @@ export default function App() {
     URL.revokeObjectURL(url);
   }, [teas, activeTea.id, voice, muted, volume, theme]);
 
-  // Keyboard shortcuts when viewing the timer tab and modal is closed
+  // Keyboard shortcuts when modal is closed
   useEffect(() => {
-    if (activeTab !== 'timer' || modalOpen) return;
+    if (modalOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -465,7 +461,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, modalOpen, handleToggleRun, handleSelectSteep, activeTea.steeps.length]);
+  }, [modalOpen, handleToggleRun, handleSelectSteep, activeTea.steeps.length]);
 
   const audioConfig = useMemo<SavedAudioConfig>(
     () => ({ voice, muted, volume }),
@@ -553,54 +549,20 @@ export default function App() {
         </svg>
       </div>
 
-      {/* Clean 3-zone Top Bar Contract */}
+      {/* Clean Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-5 sm:px-8 h-16">
-          {/* Zone 1: Single-line brand wordmark */}
           <a
             href="#top"
             onClick={(e) => {
               e.preventDefault();
-              setActiveTab('timer');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="text-base sm:text-lg font-bold tracking-wide text-[var(--text-primary)] whitespace-nowrap shrink-0"
           >
             茶韻計時
           </a>
 
-          {/* Zone 2: Clean single-line text navigation */}
-          <nav aria-label="主導覽" className="flex items-center gap-5 sm:gap-7 overflow-x-auto">
-            {(
-              [
-                { id: 'timer', label: '倒數計時' },
-                { id: 'github', label: 'GitHub 部署' },
-              ] as const
-            ).map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative py-5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:text-[var(--accent-text)] cursor-pointer ${
-                    active
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-body)]'
-                  }`}
-                >
-                  {item.label}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single primary action */}
           <div className="shrink-0">
             <button
               type="button"
@@ -621,57 +583,46 @@ export default function App() {
         <div className="mb-7 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)] text-balance">
-              {activeTab === 'timer' ? '功夫茶倒數計時器' : 'GitHub Pages 網頁部署'}
+              功夫茶倒數計時器
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              {activeTab === 'timer'
-                ? '專注品茗倒數 · 點擊右上角齒輪可管理茶種秒數、國樂提示音與深淺色外觀'
-                : '支援單檔 index.html 直接上傳，或透過 GitHub Actions 自動建置上線'}
+              專注品茗倒數 · 點擊右上角齒輪可管理茶種秒數、國樂提示音與深淺色外觀
             </p>
-          </div>
-          <div className="text-xs text-[var(--text-muted)] tabular-nums">
-            GitHub Pages 就緒 · 無需伺服器與金鑰
           </div>
         </div>
 
-        {activeTab === 'timer' && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
-              <TeapotStage
-                teaName={activeTea.name}
-                steeps={activeTea.steeps}
-                currentSteepIndex={currentSteepIndex}
-                remainingSeconds={remainingSeconds}
-                isRunning={isRunning}
-                isFinished={isFinished}
-                completedSteeps={completedSteeps}
-                theme={displayTheme}
-                burstTrigger={burstTrigger}
-                onToggleRun={handleToggleRun}
-                onResetAll={handleResetAll}
-                onSelectSteep={handleSelectSteep}
-              />
-            </div>
-
-            <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
-              <SteepControlPanel
-                teas={teas}
-                activeTea={activeTea}
-                currentSteepIndex={currentSteepIndex}
-                isRunning={isRunning}
-                isFinished={isFinished}
-                completedSteeps={completedSteeps}
-                onSelectTea={handleSelectTeaById}
-                onSelectSteep={handleSelectSteep}
-                onOpenSettings={() => setModalOpen(true)}
-              />
-            </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
+            <TeapotStage
+              teaName={activeTea.name}
+              steeps={activeTea.steeps}
+              currentSteepIndex={currentSteepIndex}
+              remainingSeconds={remainingSeconds}
+              isRunning={isRunning}
+              isFinished={isFinished}
+              completedSteeps={completedSteeps}
+              theme={displayTheme}
+              burstTrigger={burstTrigger}
+              onToggleRun={handleToggleRun}
+              onResetAll={handleResetAll}
+              onSelectSteep={handleSelectSteep}
+            />
           </div>
-        )}
 
-        {activeTab === 'github' && (
-          <GitHubDeployPanel onDownloadStandaloneHtml={handleDownloadStandaloneHtml} />
-        )}
+          <div className="lg:col-span-6 flex flex-col [&>section]:flex-1">
+            <SteepControlPanel
+              teas={teas}
+              activeTea={activeTea}
+              currentSteepIndex={currentSteepIndex}
+              isRunning={isRunning}
+              isFinished={isFinished}
+              completedSteeps={completedSteeps}
+              onSelectTea={handleSelectTeaById}
+              onSelectSteep={handleSelectSteep}
+              onOpenSettings={() => setModalOpen(true)}
+            />
+          </div>
+        </div>
       </main>
 
       {/* 3-Tab Settings Modal */}
