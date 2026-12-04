@@ -7,7 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { TeapotStage } from './components/TeapotStage';
 import { SteepControlPanel } from './components/SteepControlPanel';
-import { TeaManagerModal } from './components/TeaManagerModal';
+import {
+  TeaManagerModal,
+  type AppTheme,
+  type SavedAudioConfig,
+} from './components/TeaManagerModal';
 import { GitHubDeployPanel } from './components/GitHubDeployPanel';
 import {
   BUILT_IN_TEAS,
@@ -28,6 +32,7 @@ type ActiveTab = 'timer' | 'github';
 const STORAGE_KEY_TEAS = 'tea_timer_profiles_v3';
 const STORAGE_KEY_ACTIVE_TEA = 'tea_timer_active_tea_v3';
 const STORAGE_KEY_AUDIO = 'tea_timer_audio_v1';
+const STORAGE_KEY_THEME = 'tea_timer_theme_v1';
 
 function loadSavedTeas(): TeaProfile[] {
   const defaults = cloneBuiltInTeas();
@@ -98,15 +103,11 @@ function loadSavedActiveTeaId(teas: TeaProfile[]): string {
   return teas[0].id;
 }
 
-function loadSavedAudio(): { voice: GuoyueVoice; muted: boolean; volume: number } {
+function loadSavedAudio(): SavedAudioConfig {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_AUDIO);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<{
-        voice: GuoyueVoice;
-        muted: boolean;
-        volume: number;
-      }>;
+      const parsed = JSON.parse(raw) as Partial<SavedAudioConfig>;
       const validVoice: GuoyueVoice =
         parsed.voice === 'bianzhong' || parsed.voice === 'dizi' ? parsed.voice : 'guzheng';
       return {
@@ -122,6 +123,18 @@ function loadSavedAudio(): { voice: GuoyueVoice; muted: boolean; volume: number 
     // Ignore storage read errors
   }
   return { voice: 'guzheng', muted: false, volume: 0.8 };
+}
+
+function loadSavedTheme(): AppTheme {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_THEME);
+    if (raw === 'light' || raw === 'dark') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'dark';
 }
 
 export default function App() {
@@ -143,17 +156,32 @@ export default function App() {
   );
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalInitialMode, setModalInitialMode] = useState<'edit-current' | 'create-new'>(
-    'edit-current',
-  );
 
   const initialAudio = useMemo(loadSavedAudio, []);
   const [voice, setVoice] = useState<GuoyueVoice>(initialAudio.voice);
   const [muted, setMuted] = useState<boolean>(initialAudio.muted);
   const [volume, setVolume] = useState<number>(initialAudio.volume);
 
+  const [theme, setTheme] = useState<AppTheme>(loadSavedTheme);
+  const [previewTheme, setPreviewTheme] = useState<AppTheme | null>(null);
+  const displayTheme: AppTheme = previewTheme ?? theme;
+
   const endTimestampRef = useRef<number | null>(null);
   const soundConfigRef = useRef({ voice, muted, volume });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('theme-light', displayTheme === 'light');
+    root.classList.toggle('dark', displayTheme === 'dark');
+  }, [displayTheme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_THEME, theme);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [theme]);
 
   useEffect(() => {
     soundConfigRef.current = { voice, muted, volume };
@@ -315,11 +343,6 @@ export default function App() {
     setRemainingSeconds(activeTea.steeps[0] ?? 0);
   }, [activeTea.steeps]);
 
-  const handleOpenTeaManager = useCallback((mode: 'edit-current' | 'create-new') => {
-    setModalInitialMode(mode);
-    setModalOpen(true);
-  }, []);
-
   const handleSaveTea = useCallback(
     (updatedTea: TeaProfile, selectAfterSave = false) => {
       setTeas((prev) => prev.map((t) => (t.id === updatedTea.id ? updatedTea : t)));
@@ -386,30 +409,33 @@ export default function App() {
     setTeas(nextTeas);
   }, []);
 
-  const handleChangeVoice = useCallback(
-    (nextVoice: GuoyueVoice) => {
-      setVoice(nextVoice);
-      if (!muted) {
-        playGuoyueMelody(nextVoice, volume);
-      }
-    },
-    [muted, volume],
-  );
-
-  const handleChangeVolume = useCallback((nextVolume: number) => {
-    const clamped = Math.max(0, Math.min(1, nextVolume));
-    setVolume(clamped);
-    setMuted(clamped === 0);
+  const handleSaveAudio = useCallback((nextAudio: SavedAudioConfig) => {
+    setVoice(nextAudio.voice);
+    setMuted(nextAudio.muted);
+    setVolume(nextAudio.volume);
   }, []);
 
-  const handleTestSound = useCallback(() => {
-    const effectiveVol = muted ? 0.7 : Math.max(0.2, volume);
-    if (muted) setMuted(false);
-    playGuoyueMelody(voice, effectiveVol);
-  }, [muted, volume, voice]);
+  const handlePreviewTheme = useCallback((nextTheme: AppTheme) => {
+    setPreviewTheme(nextTheme);
+  }, []);
+
+  const handleSaveTheme = useCallback((nextTheme: AppTheme) => {
+    setTheme(nextTheme);
+    setPreviewTheme(null);
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    setPreviewTheme(null);
+    setModalOpen(false);
+  }, []);
 
   const handleDownloadStandaloneHtml = useCallback(() => {
-    const html = buildStandaloneGitHubHtml(teas, activeTea.id);
+    const html = buildStandaloneGitHubHtml(
+      teas,
+      activeTea.id,
+      { voice, muted, volume },
+      theme,
+    );
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -417,7 +443,7 @@ export default function App() {
     link.download = 'index.html';
     link.click();
     URL.revokeObjectURL(url);
-  }, [teas, activeTea.id]);
+  }, [teas, activeTea.id, voice, muted, volume, theme]);
 
   // Keyboard shortcuts when viewing the timer tab and modal is closed
   useEffect(() => {
@@ -448,10 +474,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeTab, modalOpen, handleToggleRun, handleResetCurrent, handleSelectSteep, activeTea.steeps.length]);
 
+  const audioConfig = useMemo<SavedAudioConfig>(
+    () => ({ voice, muted, volume }),
+    [voice, muted, volume],
+  );
+
   return (
-    <div className="min-h-screen bg-[#111513] text-[#F2F5F3] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col transition-colors duration-200">
       {/* Clean 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#111513]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-5 sm:px-8 h-16">
           {/* Zone 1: Single-line brand wordmark */}
           <a
@@ -460,7 +491,7 @@ export default function App() {
               e.preventDefault();
               setActiveTab('timer');
             }}
-            className="text-base sm:text-lg font-bold tracking-wide text-[#F2F5F3] whitespace-nowrap shrink-0"
+            className="text-base sm:text-lg font-bold tracking-wide text-[var(--text-primary)] whitespace-nowrap shrink-0"
           >
             茶韻計時
           </a>
@@ -479,15 +510,17 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative py-5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:text-[#7BCAA0] cursor-pointer ${
-                    active ? 'text-[#F2F5F3]' : 'text-[#8F9F96] hover:text-[#D5E1DA]'
+                  className={`relative py-5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:text-[var(--accent-text)] cursor-pointer ${
+                    active
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-body)]'
                   }`}
                 >
                   {item.label}
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#4D9A72]"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]"
                     />
                   )}
                 </button>
@@ -500,7 +533,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleDownloadStandaloneHtml}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#4D9A72] px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#0B130F] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[#5CAE83] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 sm:px-4 py-2 text-xs font-semibold text-[var(--accent-fg)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">下載單檔 HTML</span>
@@ -515,16 +548,16 @@ export default function App() {
         {/* Quiet editorial heading strip */}
         <div className="mb-7 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F2F5F3] text-balance">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)] text-balance">
               {activeTab === 'timer' ? '功夫茶倒數計時器' : 'GitHub Pages 網頁部署'}
             </h1>
-            <p className="mt-1 text-sm text-[#92A399]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
               {activeTab === 'timer'
-                ? '專注品茗倒數 · 透過「管理茶種與秒數」可新增自訂茶種與第六泡以上系統建議秒數'
+                ? '專注品茗倒數 · 點擊右上角齒輪可管理茶種秒數、國樂提示音與深淺色外觀'
                 : '支援單檔 index.html 直接上傳，或透過 GitHub Actions 自動建置上線'}
             </p>
           </div>
-          <div className="text-xs text-[#7E9085] tabular-nums">
+          <div className="text-xs text-[var(--text-muted)] tabular-nums">
             GitHub Pages 就緒 · 無需伺服器與金鑰
           </div>
         </div>
@@ -540,6 +573,7 @@ export default function App() {
                 isRunning={isRunning}
                 isFinished={isFinished}
                 completedSteeps={completedSteeps}
+                theme={displayTheme}
                 onToggleRun={handleToggleRun}
                 onResetCurrent={handleResetCurrent}
                 onResetAll={handleResetAll}
@@ -555,16 +589,9 @@ export default function App() {
                 isRunning={isRunning}
                 isFinished={isFinished}
                 completedSteeps={completedSteeps}
-                voice={voice}
-                muted={muted}
-                volume={volume}
                 onSelectTea={handleSelectTeaById}
                 onSelectSteep={handleSelectSteep}
-                onOpenTeaManager={handleOpenTeaManager}
-                onChangeVoice={handleChangeVoice}
-                onToggleMute={() => setMuted((m) => !m)}
-                onChangeVolume={handleChangeVolume}
-                onTestSound={handleTestSound}
+                onOpenSettings={() => setModalOpen(true)}
               />
             </div>
           </div>
@@ -575,23 +602,27 @@ export default function App() {
         )}
       </main>
 
-      {/* Tea Manager Popup Modal */}
+      {/* 3-Tab Settings Modal */}
       <TeaManagerModal
         isOpen={modalOpen}
-        initialMode={modalInitialMode}
         teas={teas}
         activeTeaId={activeTea.id}
-        onClose={() => setModalOpen(false)}
+        audioConfig={audioConfig}
+        theme={theme}
+        onClose={handleCloseModal}
         onSaveTea={handleSaveTea}
         onCreateTea={handleCreateTea}
         onDeleteTea={handleDeleteTea}
         onResetBuiltInTea={handleResetBuiltInTea}
         onReorderTeas={handleReorderTeas}
+        onSaveAudio={handleSaveAudio}
+        onPreviewTheme={handlePreviewTheme}
+        onSaveTheme={handleSaveTheme}
       />
 
       {/* Quiet minimal footer */}
-      <footer className="border-t border-white/[0.06] py-5">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 sm:px-8 text-xs text-[#798B80]">
+      <footer className="border-t border-[var(--border-subtle)] py-5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 sm:px-8 text-xs text-[var(--text-muted)]">
           <span>茶韻計時 · 功夫茶倒數計時器</span>
           <span>純前端靜態網頁 · 支援 GitHub Pages 直接運行</span>
         </div>

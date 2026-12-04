@@ -13,6 +13,7 @@ interface TeapotStageProps {
   isRunning: boolean;
   isFinished: boolean;
   completedSteeps: boolean[];
+  theme: 'dark' | 'light';
   onToggleRun: () => void;
   onResetCurrent: () => void;
   onResetAll: () => void;
@@ -30,6 +31,7 @@ export function TeapotStage({
   isRunning,
   isFinished,
   completedSteeps,
+  theme,
   onToggleRun,
   onResetCurrent,
   onResetAll,
@@ -38,6 +40,7 @@ export function TeapotStage({
   const totalSeconds = steeps[currentSteepIndex] ?? 0;
   const steepCount = steeps.length;
   const currentLabel = getSteepLabel(currentSteepIndex);
+  const isLight = theme === 'light';
 
   const progressRatio =
     totalSeconds === 0
@@ -69,12 +72,12 @@ export function TeapotStage({
   return (
     <section
       aria-label="茶壺倒數主舞台"
-      className="flex flex-col justify-between rounded-2xl bg-[#171D1A] border border-white/[0.08] p-6 sm:p-8"
+      className="flex flex-col justify-between rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 sm:p-8 transition-colors duration-200"
     >
       {/* Top unboxed steep progress indicator */}
-      <div className="flex items-center justify-between gap-4 text-xs text-[#97A89E]">
+      <div className="flex items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-semibold text-[#F2F5F3] text-sm truncate">
+          <span className="font-semibold text-[var(--text-primary)] text-sm truncate">
             {teaName} · {currentLabel}
           </span>
           <span aria-hidden="true" className="hidden sm:inline shrink-0">·</span>
@@ -100,8 +103,12 @@ export function TeapotStage({
             }`}
             style={{
               background: isFinished
-                ? 'radial-gradient(circle, rgba(212, 155, 84, 0.38) 0%, rgba(212, 155, 84, 0.1) 52%, transparent 72%)'
-                : 'radial-gradient(circle, rgba(77, 154, 114, 0.32) 0%, rgba(77, 154, 114, 0.08) 54%, transparent 74%)',
+                ? isLight
+                  ? 'radial-gradient(circle, rgba(176, 118, 43, 0.34) 0%, rgba(176, 118, 43, 0.1) 52%, transparent 72%)'
+                  : 'radial-gradient(circle, rgba(212, 155, 84, 0.38) 0%, rgba(212, 155, 84, 0.1) 52%, transparent 72%)'
+                : isLight
+                  ? 'radial-gradient(circle, rgba(46, 122, 84, 0.28) 0%, rgba(46, 122, 84, 0.08) 54%, transparent 74%)'
+                  : 'radial-gradient(circle, rgba(77, 154, 114, 0.32) 0%, rgba(77, 154, 114, 0.08) 54%, transparent 74%)',
             }}
           />
 
@@ -113,18 +120,30 @@ export function TeapotStage({
           >
             <defs>
               <linearGradient id="teapotBodyGrad" x1="88" y1="112" x2="188" y2="196" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor={isFinished ? '#8A693C' : '#3E7E5D'} />
-                <stop offset="55%" stopColor={isFinished ? '#5D4425' : '#26533C'} />
-                <stop offset="100%" stopColor={isFinished ? '#3B2B17' : '#193828'} />
+                <stop offset="0%" stopColor={isFinished ? '#9A723B' : '#3E7E5D'} />
+                <stop offset="55%" stopColor={isFinished ? '#6D4E25' : '#26533C'} />
+                <stop offset="100%" stopColor={isFinished ? '#4B3418' : '#193828'} />
               </linearGradient>
               <linearGradient id="teapotLidGrad" x1="112" y1="98" x2="168" y2="118" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor={isFinished ? '#C89858' : '#5AA980'} />
                 <stop offset="100%" stopColor={isFinished ? '#7D5C31' : '#2E664A'} />
               </linearGradient>
               <linearGradient id="steamGrad" x1="140" y1="44" x2="140" y2="104" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#F2F5F3" stopOpacity="0" />
-                <stop offset="45%" stopColor={isFinished ? '#F3D2A2' : '#C6E7D5'} stopOpacity="0.85" />
-                <stop offset="100%" stopColor="#94C9AD" stopOpacity="0.1" />
+                <stop offset="0%" stopColor={isLight ? '#2E6B4B' : '#F2F5F3'} stopOpacity="0" />
+                <stop
+                  offset="45%"
+                  stopColor={
+                    isFinished
+                      ? isLight
+                        ? '#9B6520'
+                        : '#F3D2A2'
+                      : isLight
+                        ? '#2E6B4B'
+                        : '#C6E7D5'
+                  }
+                  stopOpacity={isLight ? '0.68' : '0.85'}
+                />
+                <stop offset="100%" stopColor={isLight ? '#2E6B4B' : '#94C9AD'} stopOpacity="0.1" />
               </linearGradient>
             </defs>
 
@@ -134,7 +153,7 @@ export function TeapotStage({
               cy="140"
               r={RING_RADIUS}
               fill="none"
-              stroke="rgba(242, 245, 243, 0.08)"
+              stroke="var(--ring-track)"
               strokeWidth="4.5"
             />
 
@@ -152,7 +171,7 @@ export function TeapotStage({
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke="rgba(242, 245, 243, 0.14)"
+                  stroke="var(--ring-tick)"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                 />
@@ -165,7 +184,7 @@ export function TeapotStage({
               cy="140"
               r={RING_RADIUS}
               fill="none"
-              stroke={isFinished ? '#D49B54' : '#4D9A72'}
+              stroke={isFinished ? 'var(--amber)' : 'var(--accent)'}
               strokeWidth="4.5"
               strokeLinecap="round"
               strokeDasharray={RING_CIRCUMFERENCE}
@@ -216,13 +235,19 @@ export function TeapotStage({
             </g>
 
             {/* Teapot base shadow */}
-            <ellipse cx="140" cy="196" rx="50" ry="7.5" fill="rgba(0, 0, 0, 0.42)" />
+            <ellipse
+              cx="140"
+              cy="196"
+              rx="50"
+              ry="7.5"
+              fill={isLight ? 'rgba(24, 38, 30, 0.2)' : 'rgba(0, 0, 0, 0.42)'}
+            />
 
             {/* Handle (right) */}
             <path
               d="M180 132 C204 130, 215 144, 212 162 C210 176, 196 184, 176 182"
               fill="none"
-              stroke={isFinished ? '#C59557' : '#5DAE84'}
+              stroke={isFinished ? '#B68340' : '#4C9770'}
               strokeWidth="7.5"
               strokeLinecap="round"
             />
@@ -238,7 +263,7 @@ export function TeapotStage({
             <path
               d="M99 156 C82 150, 72 138, 66 123"
               fill="none"
-              stroke={isFinished ? '#C59557' : '#5DAE84'}
+              stroke={isFinished ? '#B68340' : '#4C9770'}
               strokeWidth="8.5"
               strokeLinecap="round"
             />
@@ -254,11 +279,11 @@ export function TeapotStage({
             <path
               d="M95 148 C95 123, 114 112, 140 112 C166 112, 185 123, 185 148 C185 177, 168 193, 140 193 C112 193, 95 177, 95 148 Z"
               fill="url(#teapotBodyGrad)"
-              stroke={isFinished ? '#E2B475' : '#7BCAA0'}
+              stroke={isFinished ? '#D9A762' : '#6FBD95'}
               strokeWidth="1.8"
             />
 
-            {/* Subtle specular glaze reflection on pot shoulder */}
+            {/* Specular glaze highlight */}
             <path
               d="M108 134 C112 123, 123 118, 134 117"
               fill="none"
@@ -271,7 +296,7 @@ export function TeapotStage({
             <path
               d="M111 115 C117 103, 127 99, 140 99 C153 99, 163 103, 169 115 Z"
               fill="url(#teapotLidGrad)"
-              stroke={isFinished ? '#E6BC82' : '#A4DCBF'}
+              stroke={isFinished ? '#E2B474' : '#96D1B2'}
               strokeWidth="1.6"
             />
 
@@ -280,7 +305,7 @@ export function TeapotStage({
               cx="140"
               cy="94"
               r="5.5"
-              fill={isFinished ? '#F3D2A2' : '#D9EFE2'}
+              fill={isFinished ? '#EFCF9B' : '#CFE9DA'}
             />
             <circle
               cx="138.5"
@@ -295,19 +320,23 @@ export function TeapotStage({
         {/* Countdown readout */}
         <div className="mt-2 text-center">
           <div
-            className="font-mono text-5xl sm:text-6xl font-semibold tracking-tight tabular-nums text-[#F2F5F3]"
+            className="font-mono text-5xl sm:text-6xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]"
             aria-live="polite"
           >
             {formatSeconds(remainingSeconds)}
           </div>
           <p
             className={`mt-2 text-sm font-medium transition-colors duration-200 ${
-              isFinished ? 'text-[#E3B06B]' : isRunning ? 'text-[#7BCAA0]' : 'text-[#97A89E]'
+              isFinished
+                ? 'text-[var(--amber-text)]'
+                : isRunning
+                  ? 'text-[var(--accent-text)]'
+                  : 'text-[var(--text-secondary)]'
             }`}
           >
             {statusText}
           </p>
-          <p className="mt-1 text-xs text-[#798C81] tabular-nums">
+          <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
             本泡設定 {totalSeconds} 秒 · 鍵盤空白鍵可開始或暫停
           </p>
         </div>
@@ -319,10 +348,10 @@ export function TeapotStage({
           <button
             type="button"
             onClick={onToggleRun}
-            className={`inline-flex min-h-[48px] min-w-[152px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171D1A] active:scale-[0.98] cursor-pointer ${
+            className={`inline-flex min-h-[48px] min-w-[152px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98] cursor-pointer ${
               isFinished
-                ? 'bg-[#D49B54] text-[#14100A] hover:bg-[#E0AA64] focus-visible:ring-[#D49B54]'
-                : 'bg-[#4D9A72] text-[#0B130F] hover:bg-[#5CAE83] focus-visible:ring-[#4D9A72]'
+                ? 'bg-[var(--amber)] text-[var(--amber-fg)] hover:bg-[var(--amber-hover)] focus-visible:ring-[var(--amber)]'
+                : 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] focus-visible:ring-[var(--accent)]'
             }`}
           >
             {isFinished ? (
@@ -338,7 +367,7 @@ export function TeapotStage({
           <button
             type="button"
             onClick={onResetCurrent}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#1E2622] px-4 py-3 text-sm font-medium text-[#E4EBE7] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[#26312B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-sm font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--bg-elevated-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>重設本泡</span>
@@ -347,7 +376,7 @@ export function TeapotStage({
           <button
             type="button"
             onClick={onResetAll}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-transparent px-4 py-3 text-sm font-medium text-[#97A89E] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#F2F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-transparent px-4 py-3 text-sm font-medium text-[var(--text-secondary)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-[var(--bg-hover-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>重設全部</span>
@@ -358,7 +387,7 @@ export function TeapotStage({
         <div
           role="tablist"
           aria-label="快速切換泡數"
-          className="flex items-center gap-1.5 overflow-x-auto border-t border-white/[0.08] pt-4 pb-1"
+          className="flex items-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] pt-4 pb-1"
         >
           {steeps.map((sec, idx) => {
             const isActive = idx === currentSteepIndex;
@@ -372,12 +401,12 @@ export function TeapotStage({
                 aria-selected={isActive}
                 onClick={() => onSelectSteep(idx)}
                 title={`${label} · ${sec} 秒`}
-                className={`min-h-[42px] shrink-0 rounded-lg px-3 py-2 text-center text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4D9A72] cursor-pointer ${
+                className={`min-h-[42px] shrink-0 rounded-lg px-3 py-2 text-center text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer ${
                   isActive
-                    ? 'bg-[#4D9A72]/20 text-[#F2F5F3] border border-[#4D9A72]/45'
+                    ? 'bg-[var(--bg-active-strong)] text-[var(--text-primary)] border border-[var(--border-accent)]'
                     : isDone
-                      ? 'bg-[#1E2622]/70 text-[#8EC9A8] border border-transparent hover:bg-[#1E2622]'
-                      : 'bg-transparent text-[#8F9F96] border border-transparent hover:bg-white/[0.04] hover:text-[#F2F5F3]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--accent-text)] border border-transparent hover:bg-[var(--bg-elevated-hover)]'
+                      : 'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {label}

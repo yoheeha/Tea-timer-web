@@ -1,15 +1,90 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     color-scheme: dark;
+    --bg-canvas: #111513;
+    --bg-header: rgba(17, 21, 19, 0.9);
+    --bg-surface: #171D1A;
+    --bg-sidebar: #131816;
+    --bg-elevated: #1E2622;
+    --bg-elevated-hover: #26312B;
+    --bg-inset: #0E1210;
+    --bg-input: #111513;
+    --bg-active-soft: rgba(77, 154, 114, 0.14);
+    --bg-active-strong: rgba(77, 154, 114, 0.22);
+    --bg-hover-subtle: rgba(255, 255, 255, 0.035);
+    --bg-guidance: #1B2721;
+    --border-subtle: rgba(242, 245, 243, 0.08);
+    --border-strong: rgba(242, 245, 243, 0.14);
+    --border-accent: rgba(77, 154, 114, 0.48);
+    --text-primary: #F2F5F3;
+    --text-body: #D5E0D9;
+    --text-secondary: #97A89E;
+    --text-muted: #7C8E83;
+    --accent: #4D9A72;
+    --accent-hover: #5CAE83;
+    --accent-fg: #0B130F;
+    --accent-text: #7BCAA0;
+    --amber: #D49B54;
+    --amber-hover: #E0AA64;
+    --amber-fg: #14100A;
+    --amber-text: #E3B06B;
+    --danger-text: #E5938A;
+    --disabled-bg: #2A312D;
+    --disabled-text: #6D7D74;
+    --ring-track: rgba(242, 245, 243, 0.09);
+    --ring-tick: rgba(242, 245, 243, 0.16);
+    --slider-track: rgba(242, 245, 243, 0.12);
+    --slider-thumb: #F2F5F3;
+  }
+
+  /* Eye-friendly soft celadon-stone light theme (zero glaring white) */
+  :root.theme-light {
+    color-scheme: light;
+    --bg-canvas: #D5DDD6;
+    --bg-header: rgba(213, 221, 214, 0.92);
+    --bg-surface: #DFE6E0;
+    --bg-sidebar: #CFD8D0;
+    --bg-elevated: #C7D2C9;
+    --bg-elevated-hover: #BAC7BD;
+    --bg-inset: #C6D0C8;
+    --bg-input: #D1DAD2;
+    --bg-active-soft: rgba(45, 118, 82, 0.13);
+    --bg-active-strong: rgba(45, 118, 82, 0.22);
+    --bg-hover-subtle: rgba(24, 38, 30, 0.05);
+    --bg-guidance: #D1DDD4;
+    --border-subtle: rgba(24, 38, 30, 0.12);
+    --border-strong: rgba(24, 38, 30, 0.2);
+    --border-accent: rgba(45, 118, 82, 0.5);
+    --text-primary: #19241E;
+    --text-body: #2A3931;
+    --text-secondary: #43554B;
+    --text-muted: #54685D;
+    --accent: #2E7A54;
+    --accent-hover: #256847;
+    --accent-fg: #EEF4F0;
+    --accent-text: #226041;
+    --amber: #B0762B;
+    --amber-hover: #996420;
+    --amber-fg: #F7F2E8;
+    --amber-text: #8C5A18;
+    --danger-text: #A83B33;
+    --disabled-bg: #C1CCC3;
+    --disabled-text: #6E7F75;
+    --ring-track: rgba(24, 38, 30, 0.12);
+    --ring-tick: rgba(24, 38, 30, 0.2);
+    --slider-track: rgba(24, 38, 30, 0.16);
+    --slider-thumb: #EBF0EC;
   }
 
   body {
     font-family: "Plus Jakarta Sans", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #111513;
-    color: #F2F5F3;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     letter-spacing: 0.01em;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   code, pre, .font-mono {
@@ -112,7 +187,7 @@ input[type="range"].tea-slider {
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: rgba(242, 245, 243, 0.1);
+  background: var(--slider-track);
   outline: none;
 }
 
@@ -122,23 +197,22 @@ input[type="range"].tea-slider::-webkit-slider-thumb {
   width: 18px;
   height: 18px;
   border-radius: 9999px;
-  background: #F2F5F3;
-  border: 2px solid #4D9A72;
+  background: var(--slider-thumb);
+  border: 2px solid var(--accent);
   cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 input[type="range"].tea-slider::-webkit-slider-thumb:hover {
   transform: scale(1.12);
-  background: #ffffff;
 }
 
 input[type="range"].tea-slider::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 9999px;
-  background: #F2F5F3;
-  border: 2px solid #4D9A72;
+  background: var(--slider-thumb);
+  border: 2px solid var(--accent);
   cursor: pointer;
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
