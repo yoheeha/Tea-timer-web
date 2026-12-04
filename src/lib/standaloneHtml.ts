@@ -33,7 +33,7 @@ export function buildStandaloneGitHubHtml(
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23111513'/%3E%3Ccircle cx='32' cy='35' r='16' fill='%234D9A72'/%3E%3Ccircle cx='32' cy='18' r='3' fill='%23D9EFE2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
@@ -103,7 +103,10 @@ export function buildStandaloneGitHubHtml(
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.22s ease, color 0.22s ease;
     }
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 56px; }
+    .ink-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    }
+    .container { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 24px 20px 56px; }
     header {
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
@@ -113,48 +116,127 @@ export function buildStandaloneGitHubHtml(
     .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
     @media (min-width: 960px) { .grid { grid-template-columns: 1fr 1fr; align-items: stretch; } }
     .panel {
+      position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 28px;
       display: flex; flex-direction: column; justify-content: space-between;
       transition: background-color 0.22s ease, border-color 0.22s ease;
+      overflow: hidden;
     }
     .stage { align-items: center; text-align: center; }
-    .pot-wrap { position: relative; width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; margin: 8px 0 12px; }
+    .stage-corner {
+      position: absolute; width: 24px; height: 24px; pointer-events: none;
+      color: var(--jade); opacity: 0.26;
+    }
+    .pot-wrap { position: relative; width: 284px; height: 284px; display: flex; align-items: center; justify-content: center; margin: 8px 0 12px; }
     .aura {
-      position: absolute; inset: 22px; border-radius: 50%;
+      position: absolute; inset: 12px; border-radius: 50%;
       background: radial-gradient(circle, rgba(77,154,114,0.34) 0%, rgba(77,154,114,0.08) 54%, transparent 74%);
       opacity: 0.35; transition: opacity 0.4s ease, background 0.4s ease;
     }
     .pot-wrap.running .aura { opacity: 0.85; animation: breath 3.4s ease-in-out infinite; }
     .pot-wrap.finished .aura {
-      background: radial-gradient(circle, rgba(212,155,84,0.44) 0%, rgba(212,155,84,0.12) 55%, transparent 74%);
-      opacity: 0.9; animation: breath 2.2s ease-in-out infinite;
+      background: radial-gradient(circle, rgba(250,206,114,0.56) 0%, rgba(212,155,84,0.22) 48%, transparent 74%);
+      opacity: 1; animation: breath 2.2s ease-in-out infinite;
     }
+    .pot-wrap.finished .pot-body-group {
+      animation: potGlow 2.1s ease-in-out infinite;
+    }
+    .pot-wrap.finished .pot-gold-overlay { opacity: 1; }
+    .pot-gold-overlay { opacity: 0; transition: opacity 0.4s ease; }
     .steam { opacity: 0; transition: opacity 0.35s ease; }
     .pot-wrap.running .steam { opacity: 1; }
+    .pot-wrap.finished .steam { opacity: 0.8; }
     .wisp-1 { animation: rise 3.2s ease-out infinite; }
     .wisp-2 { animation: rise 3.9s ease-out 0.9s infinite; }
     .wisp-3 { animation: rise 3.5s ease-out 1.7s infinite; }
+    .burst-layer {
+      position: absolute; inset: 0; z-index: 20; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; overflow: visible;
+    }
+    .burst-core {
+      position: absolute; width: 170px; height: 170px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,232,166,0.92) 0%, rgba(228,174,86,0.4) 48%, transparent 74%);
+      animation: burstCore 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .burst-ring {
+      position: absolute; width: 204px; height: 204px; border-radius: 50%;
+      border: 2px solid rgba(248, 211, 128, 0.85);
+      box-shadow: 0 0 22px rgba(248, 211, 128, 0.5);
+      animation: burstRing 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .burst-ray {
+      position: absolute; width: 3px; height: 50px; border-radius: 999px;
+      background: linear-gradient(to top, rgba(235,182,92,0), rgba(252,216,134,0.96), rgba(255,248,220,1));
+      animation: burstRay 860ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .burst-spark {
+      position: absolute; border-radius: 50%;
+      box-shadow: 0 0 12px rgba(248, 206, 114, 0.9);
+      animation: burstSpark 980ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
     @keyframes rise {
       0% { opacity: 0; transform: translateY(10px); }
       30% { opacity: 0.65; }
       100% { opacity: 0; transform: translateY(-28px); }
     }
     @keyframes breath {
-      0%, 100% { transform: scale(0.96); opacity: 0.55; }
-      50% { transform: scale(1.06); opacity: 0.92; }
+      0%, 100% { transform: scale(0.96); opacity: 0.65; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    @keyframes potGlow {
+      0%, 100% { filter: drop-shadow(0 0 10px rgba(240,192,98,0.58)) drop-shadow(0 0 22px rgba(212,155,84,0.36)); }
+      50% { filter: drop-shadow(0 0 18px rgba(255,224,146,0.95)) drop-shadow(0 0 36px rgba(224,168,76,0.68)); }
+    }
+    @keyframes burstCore {
+      0% { opacity: 0.95; transform: scale(0.45); }
+      35% { opacity: 0.85; transform: scale(1.25); }
+      100% { opacity: 0; transform: scale(1.95); }
+    }
+    @keyframes burstRing {
+      0% { opacity: 0.95; transform: scale(0.48); }
+      45% { opacity: 0.6; }
+      100% { opacity: 0; transform: scale(1.72); }
+    }
+    @keyframes burstRay {
+      0% { opacity: 0; transform: rotate(var(--ra, 0deg)) translateY(-28px) scaleY(0.25); }
+      22% { opacity: 0.95; transform: rotate(var(--ra, 0deg)) translateY(-64px) scaleY(1.15); }
+      100% { opacity: 0; transform: rotate(var(--ra, 0deg)) translateY(-148px) scaleY(0.35); }
+    }
+    @keyframes burstSpark {
+      0% { opacity: 0; transform: translate(0px, 0px) scale(0.35); }
+      18% { opacity: 1; transform: translate(calc(var(--dx, 0px) * 0.35), calc(var(--dy, 0px) * 0.35)) scale(1.15); }
+      100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.15); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .wisp-1, .wisp-2, .wisp-3, .pot-wrap.running .aura, .pot-wrap.finished .aura { animation: none; }
+      .wisp-1, .wisp-2, .wisp-3, .pot-wrap.running .aura, .pot-wrap.finished .aura, .pot-wrap.finished .pot-body-group, .burst-core, .burst-ring, .burst-ray, .burst-spark { animation: none; }
     }
     .steep-info { font-size: 0.9rem; color: var(--muted); margin-bottom: 4px; }
     .countdown {
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(3rem, 6vw, 4.25rem);
-      font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; margin-bottom: 6px;
+      font-family: "Ma Shan Zheng", "Kaiti TC", "STKaiti", "BiauKai", serif;
+      font-size: clamp(3.6rem, 6.5vw, 4.6rem);
+      font-weight: 400; letter-spacing: 0.02em; line-height: 1.02; margin-bottom: 4px;
+      display: inline-flex; align-items: baseline; justify-content: center;
+      background-image: linear-gradient(180deg, #F8FBF9 0%, #D6E7DD 56%, #98B8A7 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 3px 8px rgba(0,0,0,0.42)) drop-shadow(0 0 14px rgba(123,202,160,0.14));
     }
+    .countdown.finished {
+      background-image: linear-gradient(180deg, #FFF6D6 0%, #F5C975 56%, #C98830 100%);
+      filter: drop-shadow(0 2px 10px rgba(232,174,78,0.45));
+    }
+    :root.theme-light .countdown {
+      background-image: linear-gradient(180deg, #0D1611 0%, #1F3027 58%, #445B4F 100%);
+      filter: drop-shadow(0 2px 3px rgba(20,34,26,0.16));
+    }
+    :root.theme-light .countdown.finished {
+      background-image: linear-gradient(180deg, #6B3E07 0%, #9E6216 56%, #C7872E 100%);
+      filter: drop-shadow(0 2px 8px rgba(176,118,43,0.28));
+    }
+    .cd-digit { display: inline-flex; justify-content: center; width: 0.62em; }
+    .cd-colon { display: inline-flex; justify-content: center; width: 0.34em; transform: translateY(-0.06em); }
     .status-text { font-size: 0.92rem; color: var(--jade-text); min-height: 24px; margin-bottom: 22px; }
     .status-text.finished { color: var(--amber-text); font-weight: 600; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
@@ -282,6 +364,13 @@ export function buildStandaloneGitHubHtml(
   </style>
 </head>
 <body>
+  <!-- Subtle Chinese ink-wash mountain & cloud backdrop -->
+  <div class="ink-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 420" preserveAspectRatio="none" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:42vh;min-height:240px;opacity:0.2;">
+      <path d="M0 246 C150 144, 280 120, 442 192 C584 254, 730 108, 926 148 C1094 182, 1236 98, 1440 162 L1440 420 L0 420 Z" fill="var(--jade)" fill-opacity="0.35" />
+      <path d="M0 302 C180 218, 344 212, 524 268 C706 324, 876 196, 1082 232 C1232 258, 1344 218, 1440 242 L1440 420 L0 420 Z" fill="var(--jade)" fill-opacity="0.45" />
+    </svg>
+  </div>
   <div class="container">
     <header>
       <div class="brand">茶韻計時</div>
@@ -290,24 +379,67 @@ export function buildStandaloneGitHubHtml(
 
     <div class="grid">
       <section class="panel stage">
+        <svg viewBox="0 0 36 36" class="stage-corner" style="left:14px;top:14px;" aria-hidden="true"><path d="M2 24 V2 H24 M7 17 V7 H17 V12 H12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        <svg viewBox="0 0 36 36" class="stage-corner" style="right:14px;top:14px;transform:scaleX(-1);" aria-hidden="true"><path d="M2 24 V2 H24 M7 17 V7 H17 V12 H12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        <svg viewBox="0 0 36 36" class="stage-corner" style="left:14px;bottom:14px;transform:scaleY(-1);" aria-hidden="true"><path d="M2 24 V2 H24 M7 17 V7 H17 V12 H12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        <svg viewBox="0 0 36 36" class="stage-corner" style="right:14px;bottom:14px;transform:scale(-1,-1);" aria-hidden="true"><path d="M2 24 V2 H24 M7 17 V7 H17 V12 H12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+
         <div class="pot-wrap" id="potWrap">
           <div class="aura"></div>
-          <svg width="268" height="268" viewBox="0 0 268 268" fill="none" aria-label="茶壺倒數動畫">
-            <circle cx="134" cy="134" r="118" stroke="var(--ring-track)" stroke-width="5" />
-            <circle id="progressRing" cx="134" cy="134" r="118" stroke="var(--jade)" stroke-width="5"
-              stroke-linecap="round" stroke-dasharray="741.4" stroke-dashoffset="0"
-              transform="rotate(-90 134 134)" style="transition: stroke-dashoffset 0.3s linear, stroke 0.3s ease;" />
-            <g class="steam">
-              <path class="wisp-1" d="M118 92 C112 78, 126 68, 118 52" stroke="#85B59B" stroke-width="2.2" stroke-linecap="round" opacity="0.7" />
-              <path class="wisp-2" d="M134 88 C142 74, 126 62, 136 44" stroke="#6FA488" stroke-width="2.4" stroke-linecap="round" opacity="0.75" />
-              <path class="wisp-3" d="M150 92 C144 79, 156 68, 148 54" stroke="#85B59B" stroke-width="2" stroke-linecap="round" opacity="0.6" />
+          <div id="burstMount" class="burst-layer"></div>
+          <svg width="280" height="280" viewBox="0 0 280 280" fill="none" style="position:relative;z-index:2;overflow:visible;" aria-label="茶壺倒數動畫">
+            <defs>
+              <clipPath id="scMoonClip"><circle cx="140" cy="140" r="113" /></clipPath>
+              <radialGradient id="scPotGrad" cx="38%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#4E9470" />
+                <stop offset="52%" stop-color="#2C5E44" />
+                <stop offset="100%" stop-color="#153223" />
+              </radialGradient>
+              <radialGradient id="scPotGold" cx="42%" cy="36%" r="66%">
+                <stop offset="0%" stop-color="#FFF0BC" />
+                <stop offset="48%" stop-color="#DCA046" />
+                <stop offset="100%" stop-color="#8B571A" />
+              </radialGradient>
+            </defs>
+            <g clip-path="url(#scMoonClip)">
+              <circle cx="140" cy="140" r="113" fill="var(--surface-dark)" fill-opacity="0.72" />
+              <circle cx="176" cy="82" r="22" fill="var(--text)" fill-opacity="0.1" />
+              <path d="M20 202 C54 166, 86 154, 124 176 C158 196, 192 146, 232 166 C250 175, 260 188, 266 196 L266 258 L20 258 Z" fill="var(--jade)" fill-opacity="0.2" />
+              <path d="M20 218 C64 192, 102 184, 146 202 C188 220, 224 184, 266 204 L266 258 L20 258 Z" fill="var(--jade)" fill-opacity="0.28" />
+              <path d="M42 104 C48 97, 58 97, 63 103 C68 99, 77 100, 80 106 C85 106, 89 109, 89 113 C89 117, 84 119, 78 119 L48 119" stroke="var(--jade-text)" stroke-opacity="0.34" stroke-width="1.35" stroke-linecap="round" />
+              <g stroke="var(--jade-text)" fill="var(--jade-text)" opacity="0.28">
+                <path d="M236 56 C222 76, 212 92, 198 112" fill="none" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M214 86 C203 78, 193 78, 185 84 C194 87, 204 88, 214 86 Z" />
+                <path d="M208 95 C218 93, 228 96, 236 103 C226 103, 217 101, 208 95 Z" />
+              </g>
             </g>
-            <path d="M174 128 C196 128, 206 142, 204 158 C202 172, 189 180, 170 178" stroke="#6BB990" stroke-width="7" stroke-linecap="round" />
-            <path d="M96 150 C78 144, 68 132, 62 118" stroke="#6BB990" stroke-width="7.5" stroke-linecap="round" />
-            <ellipse cx="134" cy="186" rx="46" ry="7" fill="rgba(0,0,0,0.28)" />
-            <path d="M92 144 C92 119, 110 108, 134 108 C158 108, 176 119, 176 144 C176 171, 160 185, 134 185 C108 185, 92 171, 92 144 Z" fill="#2F664A" stroke="#76C49B" stroke-width="2" />
-            <path d="M107 112 C113 100, 122 96, 134 96 C146 96, 155 100, 161 112" fill="#438764" stroke="#A6D9BE" stroke-width="2" />
-            <circle cx="134" cy="91" r="6" fill="#D9EFE2" />
+            <circle cx="140" cy="140" r="113" stroke="var(--border-strong)" stroke-width="1" />
+            <circle cx="140" cy="140" r="122" stroke="var(--ring-track)" stroke-width="4.5" />
+            <circle id="progressRing" cx="140" cy="140" r="122" stroke="var(--jade)" stroke-width="4.5"
+              stroke-linecap="round" stroke-dasharray="766.5" stroke-dashoffset="0"
+              transform="rotate(-90 140 140)" style="transition: stroke-dashoffset 0.3s linear, stroke 0.3s ease;" />
+            <g class="steam">
+              <path class="wisp-1" d="M123 94 C116 80, 130 69, 122 54" stroke="#85B59B" stroke-width="2.2" stroke-linecap="round" opacity="0.72" />
+              <path class="wisp-2" d="M140 89 C149 74, 132 62, 142 46" stroke="#6FA488" stroke-width="2.5" stroke-linecap="round" opacity="0.78" />
+              <path class="wisp-3" d="M157 94 C151 82, 163 72, 155 56" stroke="#85B59B" stroke-width="2" stroke-linecap="round" opacity="0.62" />
+              <path class="wisp-2" d="M62 119 C56 107, 65 97, 58 84" stroke="#85B59B" stroke-width="1.9" stroke-linecap="round" opacity="0.65" />
+            </g>
+            <ellipse cx="140" cy="206" rx="56" ry="8" fill="rgba(0,0,0,0.28)" />
+            <path d="M84 196 C88 205, 108 209, 140 209 C172 209, 192 205, 196 196 L189 194 C183 200, 165 203, 140 203 C115 203, 97 200, 91 194 Z" fill="#4B392C" stroke="#785B46" stroke-width="1.1" />
+            <g class="pot-body-group">
+              <path d="M179 128 C201 124, 217 136, 216 155 C215 172, 200 183, 180 182 C176 182, 174 176, 179 175 C195 175, 206 167, 207 154 C208 142, 197 134, 180 137 Z" fill="url(#scPotGrad)" stroke="#74C099" stroke-width="1.5" />
+              <path d="M99 168 C84 166, 75 156, 71 143 C68 134, 64 127, 57 124 C56 121, 59 118, 63 119 C71 122, 76 130, 80 140 C84 148, 91 153, 102 152 Z" fill="url(#scPotGrad)" stroke="#74C099" stroke-width="1.5" />
+              <path d="M111 190 L114 196 C122 198.5, 158 198.5, 166 196 L169 190 Z" fill="#163324" stroke="#58A27C" stroke-width="1.2" />
+              <path d="M107 118 C96 128, 91 142, 92 157 C93 177, 109 193, 140 193 C171 193, 187 177, 188 157 C189 142, 184 128, 173 118 C164 114, 152 112, 140 112 C128 112, 116 114, 107 118 Z" fill="url(#scPotGrad)" stroke="#74C099" stroke-width="1.8" />
+              <path class="pot-gold-overlay" d="M107 118 C96 128, 91 142, 92 157 C93 177, 109 193, 140 193 C171 193, 187 177, 188 157 C189 142, 184 128, 173 118 C164 114, 152 112, 140 112 C128 112, 116 114, 107 118 Z" fill="url(#scPotGold)" stroke="#FCE09B" stroke-width="1.8" />
+              <path d="M103 125 C115 130, 165 130, 177 125" stroke="#CFE9DA" stroke-opacity="0.5" stroke-width="1.15" />
+              <path d="M126 173 C133 162, 142 155, 156 149" stroke="#CFE9DA" stroke-opacity="0.48" stroke-width="1.25" stroke-linecap="round" />
+              <circle cx="155" cy="148" r="2" fill="#CFE9DA" fill-opacity="0.55" />
+              <rect x="154" y="164" width="9" height="9" rx="1.5" stroke="#D28B72" stroke-width="1" fill="rgba(196,92,68,0.38)" />
+              <path d="M111 116 C116 104, 127 99, 140 99 C153 99, 164 104, 169 116 C159 119.5, 121 119.5, 111 116 Z" fill="#3B7A5A" stroke="#96D1B2" stroke-width="1.5" />
+              <path class="pot-gold-overlay" d="M111 116 C116 104, 127 99, 140 99 C153 99, 164 104, 169 116 C159 119.5, 121 119.5, 111 116 Z" fill="url(#scPotGold)" stroke="#FCE09B" stroke-width="1.5" />
+              <circle cx="140" cy="92.5" r="5.6" fill="#D9EFE2" stroke="#65B28B" stroke-width="1.2" />
+            </g>
           </svg>
         </div>
 
@@ -376,7 +508,7 @@ export function buildStandaloneGitHubHtml(
     const STORAGE_KEY_TEAS = 'gongfu_tea_timer_profiles_standalone_v3';
     const STORAGE_KEY_AUDIO = 'gongfu_tea_timer_audio_standalone_v1';
     const STORAGE_KEY_THEME = 'gongfu_tea_timer_theme_standalone_v1';
-    const CIRCUMFERENCE = 2 * Math.PI * 118;
+    const CIRCUMFERENCE = 2 * Math.PI * 122;
 
     function steepLabel(i) { return i < CN.length ? '第' + CN[i] + '泡' : '第 ' + (i + 1) + ' 泡'; }
     function clamp(n) { return Math.max(0, Math.min(300, Math.round(Number(n) || 0))); }
@@ -488,11 +620,12 @@ export function buildStandaloneGitHubHtml(
       progressRing.style.stroke = finished ? 'var(--amber)' : 'var(--jade)';
       potWrap.className = 'pot-wrap' + (running ? ' running' : '') + (finished ? ' finished' : '');
       steepInfo.textContent = tea.name + ' · ' + steepLabel(currentIdx) + ' / 共 ' + tea.steeps.length + ' 泡 · 設定 ' + total + ' 秒';
-      countdownText.textContent = fmt(remaining);
+      countdownText.className = 'countdown' + (finished ? ' finished' : '');
+      countdownText.innerHTML = fmt(remaining).split('').map((c) => '<span class="' + (c === ':' ? 'cd-colon' : 'cd-digit') + '">' + c + '</span>').join('');
       statusText.className = 'status-text' + (finished ? ' finished' : '');
       if (finished) {
-        statusText.textContent = '茶湯已成，請立即出湯';
-        primaryBtn.textContent = currentIdx < tea.steeps.length - 1 ? '前往下一泡' : '重回第一泡';
+        statusText.textContent = '茶湯已成，請點擊確定出湯';
+        primaryBtn.textContent = currentIdx < tea.steeps.length - 1 ? '確定 · 下一泡' : '確定 · 重回第一泡';
       } else if (running) {
         statusText.textContent = '茶葉舒展沖泡中…';
         primaryBtn.textContent = '暫停計時';
@@ -926,9 +1059,44 @@ export function buildStandaloneGitHubHtml(
       renderStage();
     }
 
+    function triggerConfirmBurst() {
+      const mount = document.getElementById('burstMount');
+      if (!mount) return;
+      mount.innerHTML = '';
+      const core = document.createElement('div');
+      core.className = 'burst-core';
+      mount.appendChild(core);
+      const ring = document.createElement('div');
+      ring.className = 'burst-ring';
+      mount.appendChild(ring);
+      for (let i = 0; i < 12; i++) {
+        const ray = document.createElement('span');
+        ray.className = 'burst-ray';
+        ray.style.setProperty('--ra', (i * 30) + 'deg');
+        ray.style.animationDelay = ((i % 3) * 35) + 'ms';
+        mount.appendChild(ray);
+      }
+      for (let i = 0; i < 16; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'burst-spark';
+        const rad = ((i * 22.5) * Math.PI) / 180;
+        const dist = 104 + (i % 4) * 18;
+        const sz = i % 3 === 0 ? 6 : 4;
+        sp.style.width = sz + 'px';
+        sp.style.height = sz + 'px';
+        sp.style.background = i % 4 === 1 ? '#8FDAB2' : '#FFE39E';
+        sp.style.setProperty('--dx', Math.round(Math.cos(rad) * dist) + 'px');
+        sp.style.setProperty('--dy', Math.round(Math.sin(rad) * dist) + 'px');
+        sp.style.animationDelay = ((i % 4) * 28) + 'ms';
+        mount.appendChild(sp);
+      }
+      setTimeout(() => { mount.innerHTML = ''; }, 1150);
+    }
+
     primaryBtn.addEventListener('click', () => {
       const tea = getActiveTea();
       if (finished) {
+        triggerConfirmBurst();
         currentIdx = (currentIdx + 1) % tea.steeps.length;
         remaining = tea.steeps[currentIdx] || 0;
         finished = false;

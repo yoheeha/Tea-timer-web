@@ -92,6 +92,34 @@
   }
 }
 
+/* Ink-wash calligraphy countdown numerals (水墨筆韻倒數數字) */
+.ink-countdown {
+  font-family: "Ma Shan Zheng", "Kaiti TC", "STKaiti", "BiauKai", serif;
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: 0.02em;
+  background-image: linear-gradient(180deg, #F8FBF9 0%, #D6E7DD 56%, #98B8A7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 14px rgba(123, 202, 160, 0.14));
+}
+
+.ink-countdown-finished {
+  background-image: linear-gradient(180deg, #FFF6D6 0%, #F5C975 56%, #C98830 100%);
+  filter: drop-shadow(0 2px 10px rgba(232, 174, 78, 0.45)) drop-shadow(0 0 18px rgba(246, 204, 118, 0.28));
+}
+
+:root.theme-light .ink-countdown {
+  background-image: linear-gradient(180deg, #0D1611 0%, #1F3027 58%, #445B4F 100%);
+  filter: drop-shadow(0 2px 3px rgba(20, 34, 26, 0.16)) drop-shadow(0 0 10px rgba(34, 62, 46, 0.1));
+}
+
+:root.theme-light .ink-countdown-finished {
+  background-image: linear-gradient(180deg, #6B3E07 0%, #9E6216 56%, #C7872E 100%);
+  filter: drop-shadow(0 2px 8px rgba(176, 118, 43, 0.28));
+}
+
 /* Teapot rising steam animation (compositor-only: transform & opacity) */
 @keyframes teaSteamRise {
   0% {
@@ -142,12 +170,98 @@
 
 @keyframes auraFinishPulse {
   0%, 100% {
-    opacity: 0.55;
-    transform: scale(0.98);
+    opacity: 0.72;
+    transform: scale(0.97);
   }
   50% {
+    opacity: 1;
+    transform: scale(1.09);
+  }
+}
+
+@keyframes teapotGlowPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 10px rgba(240, 192, 98, 0.58)) drop-shadow(0 0 24px rgba(212, 155, 84, 0.36));
+  }
+  50% {
+    filter: drop-shadow(0 0 18px rgba(255, 224, 146, 0.92)) drop-shadow(0 0 38px rgba(224, 168, 76, 0.65));
+  }
+}
+
+@keyframes finishMoteFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  30% {
     opacity: 0.92;
-    transform: scale(1.07);
+  }
+  75% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.1);
+  }
+}
+
+/* Radiant light-burst & disperse animations when confirming finished steep */
+@keyframes burstCoreBloom {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.45);
+  }
+  35% {
+    opacity: 0.85;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+}
+
+@keyframes burstWaveRing {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.48);
+  }
+  45% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.72);
+  }
+}
+
+@keyframes burstRayShoot {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle, 0deg)) translateY(-28px) scaleY(0.25);
+  }
+  22% {
+    opacity: 0.95;
+    transform: rotate(var(--ray-angle, 0deg)) translateY(-64px) scaleY(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle, 0deg)) translateY(-148px) scaleY(0.35);
+  }
+}
+
+@keyframes burstSparkDisperse {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.35);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(var(--dx, 0px) * 0.35), calc(var(--dy, 0px) * 0.35)) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.15);
   }
 }
 
@@ -168,7 +282,35 @@
 }
 
 .aura-finished {
-  animation: auraFinishPulse 2.4s ease-in-out infinite;
+  animation: auraFinishPulse 2.2s ease-in-out infinite;
+}
+
+.teapot-glow-finished {
+  animation: teapotGlowPulse 2.1s ease-in-out infinite;
+}
+
+.finish-mote {
+  animation: finishMoteFloat 2.6s ease-out infinite;
+}
+
+.burst-core {
+  animation: burstCoreBloom 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.burst-ring-1 {
+  animation: burstWaveRing 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.burst-ring-2 {
+  animation: burstWaveRing 1050ms cubic-bezier(0.16, 1, 0.3, 1) 90ms forwards;
+}
+
+.burst-ray {
+  animation: burstRayShoot 860ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.burst-spark {
+  animation: burstSparkDisperse 980ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -176,7 +318,14 @@
   .steam-wisp-2,
   .steam-wisp-3,
   .aura-brewing,
-  .aura-finished {
+  .aura-finished,
+  .teapot-glow-finished,
+  .finish-mote,
+  .burst-core,
+  .burst-ring-1,
+  .burst-ring-2,
+  .burst-ray,
+  .burst-spark {
     animation: none;
   }
 }

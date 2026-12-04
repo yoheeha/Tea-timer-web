@@ -165,6 +165,7 @@ export default function App() {
   const [theme, setTheme] = useState<AppTheme>(loadSavedTheme);
   const [previewTheme, setPreviewTheme] = useState<AppTheme | null>(null);
   const displayTheme: AppTheme = previewTheme ?? theme;
+  const [burstTrigger, setBurstTrigger] = useState(0);
 
   const endTimestampRef = useRef<number | null>(null);
   const soundConfigRef = useRef({ voice, muted, volume });
@@ -288,6 +289,7 @@ export default function App() {
 
   const handleToggleRun = useCallback(() => {
     if (isFinished) {
+      setBurstTrigger((c) => c + 1);
       const nextIdx = (currentSteepIndex + 1) % activeTea.steeps.length;
       handleSelectSteep(nextIdx);
       return;
@@ -480,7 +482,86 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col transition-colors duration-200">
+    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col transition-colors duration-200 overflow-x-clip">
+      {/* Serene Chinese ink-wash mountain & cloud backdrop (水墨遠山與祥雲背景) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        {/* Subtle misty ink-wash layered mountains at bottom */}
+        <svg
+          viewBox="0 0 1440 420"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-[44vh] min-h-[260px] w-full"
+          style={{ opacity: displayTheme === 'light' ? 0.24 : 0.2 }}
+        >
+          <defs>
+            <linearGradient id="pageInkFar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={displayTheme === 'light' ? '#587867' : '#5E9879'} stopOpacity="0.55" />
+              <stop offset="100%" stopColor={displayTheme === 'light' ? '#D5DDD6' : '#111513'} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="pageInkMid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={displayTheme === 'light' ? '#3E604F' : '#3C6B53'} stopOpacity="0.65" />
+              <stop offset="100%" stopColor={displayTheme === 'light' ? '#D5DDD6' : '#111513'} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="pageInkNear" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={displayTheme === 'light' ? '#2A4A3A' : '#254233'} stopOpacity="0.7" />
+              <stop offset="100%" stopColor={displayTheme === 'light' ? '#D5DDD6' : '#111513'} stopOpacity="0.1" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 246 C150 144, 280 120, 442 192 C584 254, 730 108, 926 148 C1094 182, 1236 98, 1440 162 L1440 420 L0 420 Z"
+            fill="url(#pageInkFar)"
+          />
+          <path
+            d="M0 302 C180 218, 344 212, 524 268 C706 324, 876 196, 1082 232 C1232 258, 1344 218, 1440 242 L1440 420 L0 420 Z"
+            fill="url(#pageInkMid)"
+          />
+          <path
+            d="M0 356 C210 302, 412 296, 624 342 C840 388, 1030 294, 1264 326 C1344 337, 1396 346, 1440 342 L1440 420 L0 420 Z"
+            fill="url(#pageInkNear)"
+          />
+        </svg>
+
+        {/* Subtle classical cloud scrolls & bamboo ink wisps in upper corners */}
+        <svg
+          viewBox="0 0 360 220"
+          className="absolute right-0 top-14 h-52 w-80"
+          style={{ opacity: displayTheme === 'light' ? 0.16 : 0.12 }}
+        >
+          <g
+            stroke={displayTheme === 'light' ? '#2B4C3B' : '#7BCAA0'}
+            fill={displayTheme === 'light' ? '#2B4C3B' : '#7BCAA0'}
+          >
+            <path d="M352 12 C320 52, 294 92, 258 142" fill="none" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M312 64 C290 54, 268 56, 250 68 C270 72, 292 71, 312 64 Z" />
+            <path d="M294 86 C314 82, 334 88, 348 102 C328 102, 310 96, 294 86 Z" />
+            <path d="M276 112 C256 106, 236 110, 222 122 C240 124, 258 120, 276 112 Z" />
+            <path d="M326 42 C308 26, 290 22, 274 28 C290 38, 308 42, 326 42 Z" />
+          </g>
+        </svg>
+        <svg
+          viewBox="0 0 320 140"
+          className="absolute left-0 top-20 h-32 w-72"
+          style={{ opacity: displayTheme === 'light' ? 0.16 : 0.12 }}
+        >
+          <path
+            d="M-10 78 L92 78 C108 78, 118 71, 118 62 C118 52, 107 46, 95 49 C90 36, 73 30, 58 38 C46 28, 25 30, 16 44 C5 42, -4 47, -10 56"
+            fill="none"
+            stroke={displayTheme === 'light' ? '#2B4C3B' : '#7BCAA0'}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M42 104 L148 104 C160 104, 168 98, 168 91 C168 83, 159 79, 150 82 C146 73, 134 70, 124 76"
+            fill="none"
+            stroke={displayTheme === 'light' ? '#2B4C3B' : '#7BCAA0'}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
       {/* Clean 3-zone Top Bar Contract */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-5 sm:px-8 h-16">
@@ -544,7 +625,7 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-5 sm:px-8 py-7 sm:py-10">
+      <main id="top" className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-5 sm:px-8 py-7 sm:py-10">
         {/* Quiet editorial heading strip */}
         <div className="mb-7 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -574,6 +655,7 @@ export default function App() {
                 isFinished={isFinished}
                 completedSteeps={completedSteeps}
                 theme={displayTheme}
+                burstTrigger={burstTrigger}
                 onToggleRun={handleToggleRun}
                 onResetCurrent={handleResetCurrent}
                 onResetAll={handleResetAll}
@@ -621,7 +703,7 @@ export default function App() {
       />
 
       {/* Quiet minimal footer */}
-      <footer className="border-t border-[var(--border-subtle)] py-5">
+      <footer className="relative z-10 border-t border-[var(--border-subtle)] py-5">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 sm:px-8 text-xs text-[var(--text-muted)]">
           <span>茶韻計時 · 功夫茶倒數計時器</span>
           <span>純前端靜態網頁 · 支援 GitHub Pages 直接運行</span>
